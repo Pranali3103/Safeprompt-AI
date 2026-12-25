@@ -4,7 +4,7 @@ SafePrompt AI is a local-first secret and PII boundary for AI coding agents.
 It is designed to replace secrets and personal data with typed placeholders such as `<AWS_KEY_1>` before a request leaves your machine, then restore the real values in the response.
 Detection is deterministic and runs locally: no second LLM screens your code.
 
-![SafePrompt trust boundary: laptop vs. cloud LLM](docs/diagram/safeprompt-architecture.png)
+![SafePrompt trust boundary: laptop vs. cloud LLM](docs/assets/safeprompt-architecture.png)
 
 > *Note: SafePrompt's detection and masking engine (`src/core/`) has zero LLM SDK imports. v1 ships with the local Anthropic proxy and Claude Code hook first; OpenAI/ChatGPT, Gemini, or other coding tools plug in as thin adapters under `src/adapters/` without touching the core.*
 

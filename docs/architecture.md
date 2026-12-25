@@ -6,11 +6,11 @@ This document describes the intended v1 system and is updated as the code change
 
 Raw code stays on the laptop. Only masked text is meant to reach the cloud LLM, and real values are restored locally.
 
-![Trust boundary: laptop vs. cloud LLM](diagram/safeprompt-architecture.png)
+![Trust boundary: laptop vs. cloud LLM](assets/safeprompt-architecture.png)
 
 ## Inside SafePrompt Local
 
-![Engine detail: parse, canary check, detect, mask, restore](diagram/safeprompt-engine-detail.png)
+![Engine detail: parse, canary check, detect, mask, restore](assets/safeprompt-engine-detail.png)
 
 1. **Scope:** tree-sitter extracts strings, comments and `parent_var`. Stack traces and prose are handled as plain text.
 2. **Canary check:** a configured honeytoken raises `CanaryTripError` and stops the request.
@@ -25,17 +25,17 @@ Where the diagram is simplified, the ADRs take precedence:
 
 ## Module map
 
-| Module | Responsibility | State |
-|---|---|---|
-| **`src/core/`** | **Engine; no FastAPI, Anthropic or CLI imports** | |
-| `models.py` | Typed contracts, `CanaryTripError`, offset helpers | Implemented |
-| `parser.py` | Tree-sitter scoping and plain-text fallback | Planned |
-| `detector.py` | Canary check, Layers 1–3, overlap handling | Planned |
-| `vault.py` | Placeholder assignment and in-memory mapping | Planned |
-| `restorer.py` | Streaming tail buffer and restoration | Planned |
-| **`src/adapters/`** | **Integrations; each one calls the core** | |
-| `proxy.py` | Local Anthropic HTTP/SSE proxy | Planned |
-| `hook.py` | Claude Code `PreToolUse` hook | Planned |
+| Module | Responsibility |
+|---|---|
+| **`src/core/`** | **Engine; no FastAPI, Anthropic or CLI imports** |
+| `models.py` | Typed contracts, `CanaryTripError`, offset helpers |
+| `parser.py` | Tree-sitter scoping and plain-text fallback |
+| `detector.py` | Canary check, Layers 1–3, overlap handling |
+| `vault.py` | Placeholder assignment and in-memory mapping |
+| `restorer.py` | Streaming tail buffer and restoration |
+| **`src/adapters/`** | **Integrations; each one calls the core** |
+| `proxy.py` | Local Anthropic HTTP/SSE proxy |
+| `hook.py` | Claude Code `PreToolUse` hook |
 
 ## Provider scope
 
