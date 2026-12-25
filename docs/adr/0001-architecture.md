@@ -93,3 +93,25 @@ No single threshold works: one low enough to catch either secret also flags at l
 3. Garza et al., [*PRvL: Quantifying the Capabilities and Risks of Large Language Models for PII Redaction*](https://arxiv.org/abs/2508.05545), Aug 2025.
 4. Anthropic, [*The enterprise guide to securing coding agents*](https://claude.com/resources/articles/enterprise-guide-to-securing-coding-agents), Nov 2026.
 5. Anthropic Frontier Red Team, [*Containing AI agents with honeytokens*](https://www.anthropic.com/research/honeytokens), Dec 2026.
+
+
+
+```mermaid
+flowchart LR
+    subgraph Laptop["💻 Your Laptop (100% Offline)"]
+        direction TB
+        Dev["🧑🏽‍💻 Developer / Agent"] -->|"Raw code + secrets"| Brain["🛡️ SafePrompt Core"]
+        Brain -->|"Save real values"| Vault[("🔐 RAM Vault")]
+        Restorer["🪄 Restorer"] -->|"Fixed code + real secrets"| Dev
+        Vault -.->|"Look up values"| Restorer
+    end
+
+    subgraph Cloud["☁️ External Cloud"]
+        Claude["🤖 Claude API"]
+    end
+
+    Brain -->|"Safe placeholders ONLY"| Claude
+    Claude -->|"Fix using placeholders"| Restorer
+
+    click Brain href "[https://github.com/YOUR_USER/YOUR_REPO/blob/main/src/core/models.py](https://github.com/YOUR_USER/YOUR_REPO/blob/main/src/core/models.py)" "Open core models" _blank
+```
