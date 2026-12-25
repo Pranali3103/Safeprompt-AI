@@ -1,4 +1,4 @@
-# ADR 0001: Local deterministic boundary
+# ADR 01: Local deterministic boundary
 
 **Status:** Proposed | **Date:** 2026-12-25
 
@@ -33,13 +33,13 @@ AI coding agents send source code, logs and comments to a remote model, and any 
 ## Consequences & Trade-offs
 
 - The core can be tested without a network or an LLM SDK.
-- Fixed rules miss what they do not describe; the known gaps are listed in ADRs 0002 and 0003.
+- Fixed rules miss what they do not describe; the known gaps are listed in ADRs 02 and 03.
 - **No inbound prompt-injection scanning.**
 - **No audit or SIEM log in v1.**
 
 ## References
 
-- [Phase 1 PII notes](../0002-pii-detection-benchmarks.md)
+- [Phase 1 PII notes](../phase-1-pii-notes.md)
 
 1. Anthropic, [*Building Effective Agents*](https://www.anthropic.com/research/building-effective-agents), Dec 2024.
 2. Deep et al., [*Evaluation of Prompt Injection Defenses in Large Language Models*](https://arxiv.org/abs/2604.23887), Apr 2026 (abstract only).

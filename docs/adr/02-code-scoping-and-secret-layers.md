@@ -1,4 +1,4 @@
-# ADR 0002: Code scoping and secret layers
+# ADR 02: Code scoping and secret layers
 
 **Status:** Proposed | **Date:** 2026-12-25
 
@@ -76,5 +76,5 @@ Higher-priority layers take precedence (`CANARY > REGEX > ENTROPY > PRESIDIO`), 
 
 ## References
 
-- [Phase 1 PII notes](../0002-pii-detection-benchmarks.md)
-- [ADR 0003](0003-local-pii-detection-presidio.md): Layer 3 and the Presidio measurements
+- [Phase 1 PII notes](../phase-1-pii-notes.md)
+- [ADR 03](03-local-pii-detection-presidio.md): Layer 3 and the Presidio measurements

@@ -20,7 +20,7 @@ Raw code stays on the laptop. Only masked text is meant to reach the cloud LLM, 
 
 Where the diagram is simplified, the ADRs take precedence:
 
-- Its timings for the canary check, Layer 1 and Layer 2 have not been measured. Measured parsing and Presidio timings are in ADRs 0002 and 0003.
+- Its timings for the canary check, Layer 1 and Layer 2 have not been measured. Measured parsing and Presidio timings are in ADRs 02 and 03.
 - 40-character Git SHAs are skipped only when `parent_var` is neutral.
 
 ## Module map
@@ -57,8 +57,8 @@ Comparing the arms shows how masking affects answer quality and whether the skil
 
 | Document | Covers |
 |---|---|
-| [ADR 0001](adr/0001-local-deterministic-boundary.md) | Hexagonal architecture, deterministic hot path, canary, provider scope |
-| [ADR 0002](adr/0002-code-scoping-and-secret-layers.md) | Tree-sitter scoping, regex, allowlist and entropy, overlaps |
-| [ADR 0003](adr/0003-local-pii-detection-presidio.md) | Presidio configuration and spaCy model choice |
-| [ADR 0004](adr/0004-ram-vault-and-sse-restorer.md) | In-memory vault and streaming restoration |
-| [Phase 1 PII notes](0002-pii-detection-benchmarks.md) | Presidio and spaCy background; measured results are in ADRs 0002 and 0003 |
+| [ADR 01](adr/01-local-deterministic-boundary.md) | Hexagonal architecture, deterministic hot path, canary, provider scope |
+| [ADR 02](adr/02-code-scoping-and-secret-layers.md) | Tree-sitter scoping, regex, allowlist and entropy, overlaps |
+| [ADR 03](adr/03-local-pii-detection-presidio.md) | Presidio configuration and spaCy model choice |
+| [ADR 04](adr/04-ram-vault-and-sse-restorer.md) | In-memory vault and streaming restoration |
+| [Phase 1 PII notes](phase-1-pii-notes.md) | Presidio and spaCy background; measured results are in ADRs 02 and 03 |

@@ -1,4 +1,4 @@
-# ADR 0004: RAM vault and SSE restorer
+# ADR 04: RAM vault and SSE restorer
 
 **Status:** Proposed | **Date:** 2026-12-25
 
@@ -34,5 +34,5 @@ Responses also arrive as server-sent events (SSE), and a placeholder can be spli
 
 ## References
 
-- [Phase 1 PII notes](../0002-pii-detection-benchmarks.md)
-- [ADR 0001](0001-local-deterministic-boundary.md): the boundary this vault sits inside
+- [Phase 1 PII notes](../phase-1-pii-notes.md)
+- [ADR 01](01-local-deterministic-boundary.md): the boundary this vault sits inside

@@ -1,4 +1,4 @@
-# ADR 0003: Local PII detection with Presidio
+# ADR 03: Local PII detection with Presidio
 
 **Status:** Proposed | **Date:** 2026-12-25
 
@@ -48,6 +48,6 @@ In PRvL [1], a small NER model matched LLMs on in-domain recall but over-masked,
 
 ## References
 
-- [Phase 1 PII notes](../0002-pii-detection-benchmarks.md)
+- [Phase 1 PII notes](../phase-1-pii-notes.md)
 
 1. Garza et al., [*PRvL: Quantifying the Capabilities and Risks of Large Language Models for PII Redaction*](https://arxiv.org/abs/2508.05545), Aug 2025.
