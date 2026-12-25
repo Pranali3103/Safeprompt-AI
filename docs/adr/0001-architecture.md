@@ -4,7 +4,7 @@
 
 ## Context and Problem Statement
 
-AI coding agents send source code, logs and comments to a remote model, and secrets and personal data go with them. We need a guardrail that runs locally, gives the same result for the same input, does not hard-block developers, and does not corrupt streamed responses.
+AI coding agents send source code, logs and comments to a remote model, and secrets and personal data go with them. We need a guardrail that runs locally, gives the same result for the same input, does not hard-block developers, and does not corrupt streamed responses, this idea came when i was doing my internship at motorola, and one of my other co-intern my mistake for getting or understanding something, pasted something with secret, which caused our ongoing project key leak and hack later. 
 
 ## Measured Findings (Phase 1 spikes)
 
@@ -58,7 +58,8 @@ No single threshold works: one low enough to catch either secret also flags at l
      The 16-character minimum avoids short two-class false positives such as `service12345`.
 
    - **Layer 3, tuned Presidio:** `en_core_web_sm` by default, with the model name configurable, limited to `PERSON` (score ≥ 0.6) and `PHONE_NUMBER` (score ≥ 0.4). Comment prefixes (`#`, `//`) are stripped and code markers (`TODO`, `FIXME`, `NOTE`, `HACK`, `XXX`, `BUG`, `WARN`) allowlisted. In PRvL [3], a small NER model matched LLMs on in-domain recall but over-masked, and LLMs took about 1.5 s or more per 150 tokens. PRvL did not test Presidio or spaCy.
-4. **In-memory vault and streaming restorer.** `<TYPE_#>` placeholders map to real values in RAM only. A tail buffer holds back a possible partial placeholder until the next SSE chunk, so split tokens restore without corrupting markdown or code.
+   - **Overlaps:** higher-priority layers take precedence (`CANARY` over `REGEX` over `ENTROPY` over `PRESIDIO`), and overlapping lower-priority spans are discarded.
+4. **In-memory vault and streaming restorer.** `<TYPE_#>` placeholders map to real values in RAM only. A tail buffer holds back a possible partial placeholder until the next SSE chunk, so split tokens restore without corrupting markdown or code. Only strict placeholders (`<[A-Z_]+_[0-9]+>`) are restored, and text is held only while it could still become one, so JSX tags (`<Button>`) and TypeScript generics (`Array<string>`) flush as soon as they stop matching.
 5. **Three-arm evaluation.** On a dev split and a held-out split, measure each detection layer's contribution, and compare answer quality for unmasked, masked, and masked with the `masked-code-debug` skill.
 
 ## Alternatives Considered
