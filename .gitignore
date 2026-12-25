@@ -5,3 +5,4 @@ __pycache__/
 .env
 spikes/
 myunderstanding.md
+docs/diagram
