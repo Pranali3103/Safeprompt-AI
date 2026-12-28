@@ -17,11 +17,13 @@ A threshold low enough to catch either secret also flags at least one look-alike
 
 Phase 1 ran on one Windows 11 machine with Python 3.14 and small hand-written samples. The results guide the design; they are not accuracy benchmarks.
 
+What v1 does and does not try to catch is defined in the README's [v1 Scope (Threat Model & Non-Goals)](../../README.md#v1-scope-threat-model--non-goals). This ADR covers the rules that implement it.
+
 ## Decision
 
 ### Scoping with tree-sitter
 
-- Extract strings, comments and `parent_var` (the variable a string is assigned to). Handle stack traces and prose as plain text.
+- Extract strings, comments and `parent_var` (the variable a string is assigned to). The variable name in an environment lookup, such as `os.getenv("STRIPE_KEY")` or `process.env["STRIPE_KEY"]`, gets no `parent_var`; a fallback value does. Handle stack traces and prose as plain text.
 - Convert offsets immediately: tree-sitter returns UTF-8 bytes, which drift from Python character positions on non-ASCII text.
 - Keep the quotes when masking, because string ranges include them and the result must stay valid syntax.
 - Fetch grammars at install time for offline use; by default they download on first use.
@@ -36,45 +38,71 @@ Custom patterns using Python's built-in `re.compile()`, with no third-party scan
 - vendor keys (`AKIA`, `sk-ant-`, `sk_test_`)
 - JWTs
 - database URIs with credentials
-- emails, including `.internal`, `.local` and `.corp`
-- usernames in `/Users/<name>/` and `/home/<name>/`
+- emails, including `.internal`, `.local` and `.corp`, but not the Git SSH remotes `git@github.com`, `git@gitlab.com` and `git@bitbucket.org`
+- usernames in `/Users/<name>/`, `/home/<name>/`, `C:\Users\<name>` and `C:/Users/<name>`, including escaped backslashes; only `<name>` is masked
+- credentials in `Authorization: Bearer`, `Basic` or `Token` headers, including in comments and logs, with the same placeholder and ordinary-word checks as Layer 2
 
-### Layer 2: allowlist, then contextual entropy
+### Layer 2: keyword assignment, or entropy
 
-Skip UUIDs, `http(s)://` URLs, file paths and strings with whitespace. Skip 40-character hex Git SHAs only when `parent_var` is neutral.
+Both rules skip UUIDs, `http(s)://` URLs, Git SSH URLs (`git@<host>:<owner>/<repo>`), file paths and strings with whitespace. `parent_var` then selects one rule:
 
-Then flag a string that meets every condition in any matching row:
+| `parent_var` | Rule | Flags a string when |
+|---|---|---|
+| Sensitive | Keyword assignment | it has at least 6 characters and is not a placeholder |
+| Neutral or missing | Shannon entropy | length ≥ 20, entropy ≥ 4.3, at least 3 character classes, and it is not a 40-character hex Git SHA |
 
-| `parent_var` | Length | Entropy | Character classes |
-|---|---|---|---|
-| Sensitive: mixed-character passwords | ≥ 8 | ≥ 3.5 | ≥ 3 |
-| Sensitive: hex and alphanumeric secrets | ≥ 16 | ≥ 3.5 | ≥ 2 |
-| Neutral | ≥ 20 | ≥ 4.3 | ≥ 3 |
+**Sensitive names** are matched as whole words after splitting snake_case and camelCase, so `apiKey` matches and `author` does not:
 
-Sensitive names contain `pass`, `pwd`, `secret`, `token`, `key`, `auth` or `cred`. The 16-character minimum avoids short two-class false positives such as `service12345`.
+- **Words:** `pass`, `passwd`, `password`, `passwords`, `pwd`, `secret`, `secrets`, `token`, `tokens`, `auth`, `authorization`, `cred`, `creds`, `credential`, `credentials`, `apikey`, `key`, `keys`.
+- **Joined names:** words ending in `password`, `passwd`, `pwd` or `pass` also match, such as `PGPASSWORD` and `dbpass`. The exceptions are `compass`, `encompass`, `bypass`, `surpass`, `trespass`, `overpass` and `underpass`.
+- **Lookup keys:** `key` or `keys` does not count directly next to `sort`, `primary`, `foreign`, `cache`, `lookup`, `index`, `partition`, `routing`, `group`, `order`, `dict`, `map`, `item`, `react`, `join` or `merge`. `sort_key` is neutral; `group_api_key` is sensitive.
+- **Metadata:** a name is neutral if its last word is `error`, `err`, `msg`, `message`, `label`, `prompt`, `path`, `file`, `dir`, `url`, `uri`, `host`, `port`, `env`, `name`, `field`, `type`, `len`, `length`, `count`, `timeout` or `ttl`.
+
+**Auth headers:** in a string such as `"Bearer abc123real"` (also `Basic` and `Token`, with or without an `Authorization:` prefix), only the credential is masked. It needs at least 6 characters and must not be a placeholder. In a neutral variable it also needs at least 2 character classes and must not be an ordinary word, so `"Token expired"` is left alone.
+
+**Placeholders** must match the whole value, ignoring case, so a real secret that only contains `test` is still caught:
+
+- `changeme`, `password`, `secret`, `token`, `example`, `sample`, `placeholder`, `dummy`, `test`, `testing`, `none`, `null`, `true`, `false`, `default`, `undefined`, `todo`, `redacted`
+- `your_` or `my_` followed only by letters and underscores, and anything in the form `<...>`
+- one repeated character, such as `********`
+- variable references such as `$DB_PASS`, `${SECRET}` and `{token}`, but not hashes such as `$2b$12$...`
+
+**Why sensitive names do not use entropy:** entropy per character is limited by length. A string of n characters scores at most log2(n), so 11 characters cannot pass 3.46 bits, and each repeated character lowers the score. `P@ss9!xQ` scores 2.75. No threshold separates short human passwords from ordinary words, but the variable name does. Entropy stays useful for long random strings with no helpful name.
+
+The keyword rule is inspired by the detect-secrets `KeywordDetector` [1] and Bandit B105 [2]. Its detections use the `ENTROPY` layer value, which covers all of Layer 2.
 
 ### Overlaps
 
-Higher-priority layers take precedence (`CANARY > REGEX > ENTROPY > PRESIDIO`), and overlapping lower-priority spans are discarded.
+A canary stops the request before any overlap is considered. For the other layers:
+
+- If one span strictly encloses another, the wider span is kept, so `Zq8$k@corp.internal!7Lm#x2` is masked as one secret instead of leaking the characters around the email.
+- For identical spans and partial overlaps, the higher-priority layer wins (`REGEX > ENTROPY > PRESIDIO`), then the longer span, then the higher confidence.
 
 ## Alternatives Considered
 
 | Option | Verdict |
 |---|---|
-| **Contextual entropy + character classes** | Chosen: no dependencies |
+| **Keyword assignment for sensitive names, entropy for neutral ones** | Chosen: no dependencies |
+| Entropy thresholds for sensitive names | Rejected: missed short passwords and those with repeated characters |
 | Betterleaks BPE token efficiency (`cl100k_base`) | First v2 upgrade if evals show entropy noise; not measured |
 | Live verification (TruffleHog style) | Rejected: needs network calls in the hot path |
 | Presidio's built-in regexes | Rejected: flagged `Math.ma` and `service.py` as URLs and missed `admin@prod.internal` |
 
 ## Consequences & Trade-offs
 
-- **Hex secrets:** random hex often falls below 3.5 bits. In a simulation of 20,000 random strings per length, the sensitive two-class rule missed about 90% at 16 characters, 55% at 24, 19% at 32 and 5% at 40. Layer 2 never flags hex in a neutral variable.
-- **Overlaps can expose part of a secret:** if a short regex match sits inside a longer entropy match, discarding the longer span leaves the rest unmasked. With a sample email regex, `Zq8$k@corp.internal!7Lm#x2` became `Zq8$<EMAIL_1>!7Lm#x2`.
+- **Hex secrets:** Layer 2 never flags hex in a neutral variable, because hex cannot exceed 4 bits per character.
+- **Over-masking:** the keyword rule does not measure randomness, so it also masks harmless values such as `key = "username"` and `password = input("Password:")`. Masked values are restored in the response, but the model does not see them.
+- **Names outside the word list:** other names such as `passphrase`, `secretkey` and `authtoken` count as neutral, so short secrets in them are missed.
+- **Skipped secrets:** a real password that is also a placeholder word, has fewer than 6 characters or contains whitespace is missed. Without the `Authorization:` prefix, `Bearer <token>` is recognized only when it is the whole string. A quoted header name in a log, such as `"Authorization": "Bearer ..."`, is also missed. Tokens with a known format are still caught.
+- **Partial overlaps can expose part of a secret:** when neither span encloses the other, the losing span is discarded and its remaining characters stay unmasked.
 - **URLs:** skipping `http(s)://` also skips credentials embedded in them.
-- **Languages:** Python, JavaScript and TypeScript first; `.env`, YAML and JSON later. TypeScript is not yet tested.
+- **Languages:** Python, JavaScript and TypeScript first; `.env`, YAML and JSON later.
 - **Hidden secrets:** base64, obfuscated and split secrets are out of scope.
 
 ## References
 
 - [Phase 1 PII notes](../phase-1-pii-notes.md)
 - [ADR 03](03-local-pii-detection-presidio.md): Layer 3 and the Presidio measurements
+
+1. Yelp, [*detect-secrets*](https://github.com/Yelp/detect-secrets).
+2. PyCQA, [*Bandit B105: hardcoded_password_string*](https://bandit.readthedocs.io/en/latest/plugins/b105_hardcoded_password_string.html).
