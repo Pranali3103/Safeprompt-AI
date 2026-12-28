@@ -1,6 +1,6 @@
 # SafePrompt AI Architecture
 
-This document describes the intended v1 system and is updated as the code changes. So far the core engine in `src/core/` is implemented; the adapters are not. The reasoning behind each decision is in the [ADRs](#decision-records).
+This document describes the intended v1 system and is updated as the code changes. The core engine in `src/core/` and the adapters in `src/adapters/` are implemented; the evals are not. The reasoning behind each decision is in the [ADRs](#decision-records).
 
 ## Trust boundary
 
@@ -16,7 +16,7 @@ Raw code stays on the laptop. Only masked text is meant to reach the cloud LLM, 
 2. **Canary check:** a configured honeytoken raises `CanaryTripError` and stops the request.
 3. **Detect:** compiled regex, then keyword assignment or entropy, then tuned Presidio.
 4. **Mask:** each detected value becomes a `<TYPE_#>` placeholder, and the mapping is held in RAM.
-5. **Restore:** a tail buffer rejoins placeholders split across SSE chunks and puts the real values back.
+5. **Restore:** a tail buffer rejoins placeholders split across SSE chunks and puts the real values back. Tool inputs are restored once their JSON is complete.
 
 Where the diagram is simplified, the ADRs take precedence:
 
@@ -34,12 +34,14 @@ Where the diagram is simplified, the ADRs take precedence:
 | `vault.py` | Placeholder assignment and in-memory mapping |
 | `restorer.py` | Streaming tail buffer and restoration |
 | **`src/adapters/`** | **Integrations; each one calls the core** |
-| `proxy.py` | Local Anthropic HTTP/SSE proxy |
-| `hook.py` | Claude Code `PreToolUse` hook |
+| `anthropic_proxy.py` | Local Anthropic HTTP/SSE proxy, with a mock mode |
+| `claude_hook.py` | Claude Code `UserPromptSubmit` and `PreToolUse` hook |
+| `cli.py` | `safeprompt scan` and `safeprompt redact` |
+| `scanning.py` | Shared helpers; unwraps code fences and line-numbered files before calling the core |
 
 ## Provider scope
 
-v1 covers the Anthropic HTTP/SSE proxy and the Claude Code `PreToolUse` hook. OpenAI, Gemini and other tools can be added as thin adapters under `src/adapters/` without changing `src/core/`.
+v1 covers the Anthropic HTTP/SSE proxy and the Claude Code `UserPromptSubmit` and `PreToolUse` hook. OpenAI, Gemini and other tools can be added as thin adapters under `src/adapters/` without changing `src/core/`.
 
 ## Evaluation plan
 

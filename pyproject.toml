@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "safeprompt-ai"
+version = "0.1.0"
+description = "Local-first secret and PII boundary for AI coding agents"
+readme = "README.md"
+requires-python = ">=3.10"
+# Also needed, not on PyPI: python -m spacy download en_core_web_sm
+dependencies = [
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "presidio-analyzer>=2.2",
+    "spacy>=3.8",
+    "tree-sitter>=0.25",
+    "tree-sitter-language-pack>=2.2",
+    "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+safeprompt = "src.adapters.cli:main"
+
+# The code imports itself as src.core and src.adapters, so list the packages explicitly
+[tool.setuptools]
+packages = ["src", "src.core", "src.adapters"]
