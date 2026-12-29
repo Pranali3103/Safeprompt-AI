@@ -5,38 +5,13 @@ Its local proxy puts the real values back into the answer, and detection uses fi
 
 **[Architecture](docs/architecture.md)** · **ADRs** [01](docs/adr/01-local-deterministic-boundary.md) [02](docs/adr/02-code-scoping-and-secret-layers.md) [03](docs/adr/03-local-pii-detection-presidio.md) [04](docs/adr/04-ram-vault-and-sse-restorer.md) · **Evals** [detection](evals/results/detection_summary.md) [bug fixing](evals/results/fidelity_summary.md) · **[Agent Skill](skills/masked-code-debug/SKILL.md)**
 
-```text
-WITHOUT SAFEPROMPT
+![Without SafePrompt, real secrets reach the cloud LLM. With SafePrompt, it sees only placeholders.](docs/assets/safeprompt-architecture.png)
 
-  Your machine    postgres://app:Winter2026x@db.internal/orders
-       │
-       ▼
-  Cloud LLM       postgres://app:Winter2026x@db.internal/orders
-                                 ^^^^^^^^^^^ real password leaves your machine
-
-
-WITH SAFEPROMPT (proxy)
-
-  Your machine    postgres://app:Winter2026x@db.internal/orders
-       │
-       ▼
-  SafePrompt      masks the password on your machine
-       │
-       ▼
-  Cloud LLM       postgres://app:<DB_PASSWORD_1>@db.internal/orders
-       │
-       ▼
-  SafePrompt      puts the real password back into the reply
-       │
-       ▼
-  Your machine    postgres://app:Winter2026x@db.internal/orders
-```
-
-Only the password in the database URI is masked. The user, host and database name stay visible, so the model can still give a usable command.
+In a database URI, only the password is masked. The user, host and database name stay visible, so the model can still give a usable command.
 
 The CLI scans or redacts files, and the Claude Code hook allows or blocks prompts without masking them. Both use the same detection engine as the proxy.
 
-**In detail:** see the [trust boundary](docs/architecture.md#trust-boundary) for what stays on your laptop and what reaches the cloud, and [Inside SafePrompt Local](docs/architecture.md#inside-safeprompt-local) for each step of the engine.
+**In detail:** [Inside SafePrompt Local](docs/architecture.md#inside-safeprompt-local) shows each step of the engine. The picture is simplified: v1 connects to Anthropic only, and the hook blocks instead of masking.
 
 ## Prior Art & Positioning
 
