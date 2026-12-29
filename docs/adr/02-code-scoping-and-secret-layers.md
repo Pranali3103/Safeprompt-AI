@@ -23,7 +23,7 @@ What v1 does and does not try to catch is defined in the README's [v1 Scope (Thr
 
 ### Scoping with tree-sitter
 
-- Extract strings, comments and `parent_var` (the variable a string is assigned to). The variable name in an environment lookup, such as `os.getenv("STRIPE_KEY")` or `process.env["STRIPE_KEY"]`, gets no `parent_var`; a fallback value does. Handle stack traces and prose as plain text.
+- Extract strings, comments and `parent_var` (the variable a string is assigned to). The variable name in an environment lookup, such as `os.getenv("STRIPE_KEY")` or `process.env["STRIPE_KEY"]`, gets no `parent_var`; a fallback value does. Handle stack traces, prose and code that does not parse as plain text, and also extract quoted assignments from it, so `Fix this: DB_PASS = "..."` gets the Layer 2 check. Unquoted values are not extracted.
 - Convert offsets immediately: tree-sitter returns UTF-8 bytes, which drift from Python character positions on non-ASCII text.
 - Keep the quotes when masking, because string ranges include them and the result must stay valid syntax.
 - Fetch grammars at install time for offline use; by default they download on first use.
@@ -93,7 +93,7 @@ A canary stops the request before any overlap is considered. For the other layer
 - **Hex secrets:** Layer 2 never flags hex in a neutral variable, because hex cannot exceed 4 bits per character.
 - **Over-masking:** the keyword rule does not measure randomness, so it also masks harmless values such as `key = "username"` and `password = input("Password:")`. Masked values are restored in the response, but the model does not see them.
 - **Names outside the word list:** other names such as `passphrase`, `secretkey` and `authtoken` count as neutral, so short secrets in them are missed.
-- **Skipped secrets:** a real password that is also a placeholder word, has fewer than 6 characters or contains whitespace is missed. Without the `Authorization:` prefix, `Bearer <token>` is recognized only when it is the whole string. A quoted header name in a log, such as `"Authorization": "Bearer ..."`, is also missed. Tokens with a known format are still caught.
+- **Skipped secrets:** a real password that is also a placeholder word, has fewer than 6 characters or contains whitespace is missed. Without the `Authorization:` prefix, `Bearer <token>` is recognized only when it is the whole string. Tokens with a known format are still caught.
 - **Partial overlaps can expose part of a secret:** when neither span encloses the other, the losing span is discarded and its remaining characters stay unmasked.
 - **URLs:** skipping `http(s)://` also skips credentials embedded in them.
 - **Languages:** Python, JavaScript and TypeScript first; `.env`, YAML and JSON later.
