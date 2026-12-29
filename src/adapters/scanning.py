@@ -52,7 +52,7 @@ def scan_text(text: str, detector: Detector, language: Optional[str] = None,
     nodes = parse(text, language)
     wrapped = _wrapped_parts(text, nodes) if unwrap else []
     if not wrapped:
-        return detector.detect(text, _with_gaps(text, nodes))
+        return detector.detect(text, nodes + _gaps(text, nodes))
 
     detector.detect(text, [])  # no nodes: checks canaries in the whole text
     found, cursor = [], 0
@@ -93,17 +93,19 @@ def _wrapped_parts(text: str, nodes: list[TargetNode]) -> list[tuple[int, int, P
     return result
 
 
-def _with_gaps(text: str, nodes: list[TargetNode]) -> list[TargetNode]:
-    """Add the code between strings and comments, so an unquoted AKIA... key is still caught.
+def _gaps(text: str, nodes: list[TargetNode]) -> list[TargetNode]:
+    """Return the code between strings and comments, so an unquoted AKIA... key is still caught.
 
     The "string" type runs the regex layer only: a gap is not a quoted literal, and Presidio skips it.
     """
+    if nodes and nodes[0].node_type == "text":  # already covers everything
+        return []
     gaps, cursor = [], 0
     for start, end in [*((n.start_char, n.end_char) for n in nodes), (len(text), len(text))]:
         if text[cursor:start].strip():
             gaps.append(TargetNode("string", cursor, start, text[cursor:start]))
         cursor = end
-    return nodes + gaps
+    return gaps
 
 
 def _map_back(text: str, detections: list[Detection], offsets: Sequence[int]) -> Iterator[Detection]:

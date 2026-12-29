@@ -4,7 +4,7 @@ Reads the hook JSON from stdin. UserPromptSubmit scans `prompt`; PreToolUse scan
 `tool_input`. Other events are ignored.
 
 Blocking rule:
-- Blocks on a canary, AWS_KEY, ANTHROPIC_KEY, STRIPE_KEY, JWT, DB_URI, GENERIC_SECRET or EMAIL.
+- Blocks on a canary, AWS_KEY, ANTHROPIC_KEY, STRIPE_KEY, JWT, DB_PASSWORD, GENERIC_SECRET or EMAIL.
 - Never blocks on USERNAME, so C:\\Users\\dev\\app.py is fine, nor on PERSON or PHONE, which are
   guesses. Presidio is therefore not loaded, which keeps the hook fast. The proxy masks all of them.
 
@@ -14,7 +14,7 @@ scanning, exits 2. A valid {} exits 0.
 import json
 import sys
 
-BLOCKING = {"AWS_KEY", "ANTHROPIC_KEY", "STRIPE_KEY", "JWT", "DB_URI", "GENERIC_SECRET", "EMAIL"}
+BLOCKING = {"AWS_KEY", "ANTHROPIC_KEY", "STRIPE_KEY", "JWT", "DB_PASSWORD", "GENERIC_SECRET", "EMAIL"}
 
 
 class _NoPresidio:

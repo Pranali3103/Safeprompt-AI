@@ -5,6 +5,7 @@ then set ANTHROPIC_BASE_URL=http://127.0.0.1:8000.
 
 Masked: `system`, message text, tool results and tool inputs. Other blocks (image, document,
 thinking) are forwarded unchanged, but every string is still checked for canaries.
+Added: a short note at the end of `system` that explains the tags, unless --no-tag-hint is set.
 Restored: answer text and, unless --no-restore-tool-inputs is set, the inputs of tool calls, so
 tools on this machine get real paths and values. A streamed tool input is sent once it is complete.
 If anything goes wrong while scanning, the request is refused and nothing is sent.
@@ -36,8 +37,13 @@ TIMEOUT = httpx.Timeout(600, connect=10)  # long answers can pause for minutes
 
 # Types worth masking again wherever they reappear; names and usernames are too common as words
 REPEATABLE = {EntityType.AWS_KEY, EntityType.ANTHROPIC_KEY, EntityType.STRIPE_KEY,
-              EntityType.JWT, EntityType.DB_URI, EntityType.GENERIC_SECRET}
+              EntityType.JWT, EntityType.DB_PASSWORD, EntityType.GENERIC_SECRET}
 WORDLIKE = re.compile(r"[A-Za-z_./-]+")  # key = "username" must not mask every "username"
+
+
+TAG_HINT = ("Tags such as <AWS_KEY_1> or <PERSON_1> stand for real values that were hidden for privacy. "
+            "Copy a tag exactly when you need its value. You cannot see the value, so do not guess its length, "
+            "format or strength, and say so if a question depends on it. Do not call the tag a mistake.")
 
 
 # --- Request: mask ---
@@ -84,6 +90,17 @@ def _sanitize(body: dict, detector: Detector, vault: Vault) -> None:
                          if d.entity_type in REPEATABLE and not WORDLIKE.fullmatch(d.value))
         for slot, name, found in scanned:
             slot[name] = vault.redact(slot[name], _add_repeats(slot[name], found, known)).sanitized_text
+
+
+def _add_tag_hint(body: dict) -> None:
+    """Append the note to `system`. Existing blocks stay as they are, so cached prefixes still match."""
+    system = body.get("system")
+    if not system:
+        body["system"] = TAG_HINT
+    elif isinstance(system, str):
+        body["system"] = f"{system}\n\n{TAG_HINT}"
+    elif isinstance(system, list):
+        system.append({"type": "text", "text": TAG_HINT})
 
 
 def _add_repeats(text: str, found: list[Detection], known: dict[str, Detection]) -> list[Detection]:
@@ -239,7 +256,8 @@ class _RestoredStream(StreamingResponse):
 def _mock_upstream(request: httpx.Request) -> httpx.Response:
     """Answer like the Messages API, repeating the placeholders it was sent."""
     body = json.loads(request.content)
-    tags = dict.fromkeys(tag for text in iter_strings(body) for tag in PLACEHOLDER.findall(text))
+    tags = dict.fromkeys(tag for text in iter_strings(body)
+                         for tag in PLACEHOLDER.findall(text.replace(TAG_HINT, "")))
     # The name without brackets stays masked, so the reader sees both sides
     text = "SafePrompt mock. The model saw: " + (", ".join(f"{t[1:-1]} = {t}" for t in tags) or "no placeholders")
     usage = {"input_tokens": 1, "output_tokens": 1}
@@ -276,8 +294,12 @@ def _error(status: int, kind: str, message: str) -> JSONResponse:
 
 def create_app(mock_mode: bool = False, upstream_transport: Optional[httpx.AsyncBaseTransport] = None,
                canaries: Optional[Iterable[str]] = None, upstream_url: Optional[str] = None,
-               restore_tool_inputs: bool = True) -> FastAPI:
-    """Build the proxy. Mock mode never uses the network or upstream_transport."""
+               restore_tool_inputs: bool = True, inject_tag_hint: bool = True) -> FastAPI:
+    """Build the proxy. Mock mode never uses the network or upstream_transport.
+
+    The tag hint goes into every request, even without secrets: adding it halfway through a
+    conversation would change the history, which breaks caching and the check on thinking blocks.
+    """
     base = (upstream_url or os.environ.get("SAFEPROMPT_UPSTREAM_URL") or DEFAULT_UPSTREAM).rstrip("/")
     detector = Detector(canaries=load_canaries() if canaries is None else canaries)
     client = httpx.AsyncClient(
@@ -314,6 +336,8 @@ def create_app(mock_mode: bool = False, upstream_transport: Optional[httpx.Async
                 return _error(500, "api_error", f"SafePrompt could not scan the request ({type(exc).__name__}); "
                                                 "nothing was sent")
 
+            if inject_tag_hint:
+                _add_tag_hint(body)
             headers = [(k, v) for k, v in request.headers.items() if k in REQUEST_HEADERS]
             headers.append(("accept-encoding", "identity"))  # otherwise httpx asks for gzip
             url = f"{base}/v1/messages" + (f"?{request.url.query}" if request.url.query else "")
@@ -354,9 +378,12 @@ def main() -> None:
     cli.add_argument("--upstream-url", help=f"default: SAFEPROMPT_UPSTREAM_URL or {DEFAULT_UPSTREAM}")
     cli.add_argument("--no-restore-tool-inputs", action="store_true",
                      help="leave placeholders in tool calls, so commands never receive real secrets")
+    cli.add_argument("--no-tag-hint", action="store_true",
+                     help="do not add the note that explains the tags to Claude")
     args = cli.parse_args()
     app = create_app(mock_mode=args.mock, upstream_url=args.upstream_url,
-                     restore_tool_inputs=not args.no_restore_tool_inputs)
+                     restore_tool_inputs=not args.no_restore_tool_inputs,
+                     inject_tag_hint=not args.no_tag_hint)
     uvicorn.run(app, host=args.host, port=args.port)
 
 
