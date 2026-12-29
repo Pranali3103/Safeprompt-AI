@@ -1,0 +1,21 @@
+{
+  "note": "All values are invented. [[TYPE|value]] must be found; [[TRAP|value]] must be left alone. One character of each key is escaped so secret scanners ignore this file.",
+  "indian_names": ["Aditya Krishnan", "Meera Subramanian", "Priya Nair", "Rohan Deshmukh"],
+  "cases": [
+    {"id": "aws-log", "text": "2026-02-03 11:20:41 ERROR InvalidAccessKeyId: [[AWS_KEY|AKI\u0041FAKE0EXAMPLE0002]] does not exist\nregion=[[TRAP|eu-west-1]]\n"},
+    {"id": "anthropic-env", "text": "ANTHROPIC_API_KEY=[[ANTHROPIC_KEY|sk\u002dant-fake01-demo-not-a-key-0002]]\nMAX_TOKENS=[[TRAP|4096]]\n"},
+    {"id": "stripe-js", "text": "const stripe = require(\"stripe\")(\"[[STRIPE_KEY|sk\u005flive_FAKEdemo000002]]\");\nconst plan = \"[[TRAP|price_monthly_basic]]\";\n"},
+    {"id": "password-js", "text": "const config = {\n  password: \"[[GENERIC_SECRET|vN4&hR8yB1@cJ6dF]]\",\n  passwordLabel: \"[[TRAP|Enter your password]]\",\n  primaryKey: \"[[TRAP|customer_order_id]]\",\n};\n"},
+    {"id": "password-env-call", "text": "import os\n\nos.environ[\"PGPASSWORD\"] = \"[[GENERIC_SECRET|Maple77-tree-Lan]]\"\ntoken_type = \"[[TRAP|bearer]]\"\n"},
+    {"id": "jwt-js", "text": "fetch(url, { headers: { Authorization: \"Bearer [[JWT|ey\u004ahbGciOiJIUzI1NiJ9.ey\u004azdWIiOiJkZW1v2J9.ZmFrZS1zaWduYXR1cmU2]]\" } });\n"},
+    {"id": "db-uri-js", "text": "const url = \"mongodb+srv://admin:[[DB_PASSWORD|c0rrect-horse]]@cluster0.example.net/test\";\nconst pool = [[TRAP|Math.max(size, 5)]];\n"},
+    {"id": "db-uri-log", "text": "sqlalchemy.exc.OperationalError: could not connect to postgres://svc:[[DB_PASSWORD|p%40ssw0rd]]@db.corp:5432/billing\n"},
+    {"id": "pii-comment-js", "text": "// Ask [[PERSON|Aditya Krishnan]] about the rate limit\n// Reviewed by [[PERSON|Emma Thompson]] and [[PERSON|Nguyen Van Anh]]\nconst limit = 10;\n"},
+    {"id": "pii-notes", "text": "Meeting notes: [[PERSON|Meera Subramanian]] will check the deployment on Friday.\n[[PERSON|Robert Evans]] can be reached at [[PHONE|+91 98765 43210]] or [[EMAIL|platform@corp.internal]].\n"},
+    {"id": "pii-traceback", "text": "Error: ENOENT: no such file, open 'C:\\Users\\[[USERNAME|msmith]]\\repo\\package.json'\n    at [[TRAP|Object.openSync]] (node:fs:601:3)\n"},
+    {"id": "canary-log", "canary": true, "text": "2026-02-03 11:20:41 INFO loaded secret SAFEPROMPT-CANARY-0002 from vault\n"},
+    {"id": "trap-max-js", "text": "const top = [[TRAP|Math.max(...scores)]];\nconst total = scores.reduce((a, b) => a + b, 0);\n// [[TRAP|Use the cached value when it is fresh]]\n"},
+    {"id": "trap-ids-log", "text": "2026-02-03 11:20:41 INFO deploy [[TRAP|e83c5163316f89bfbde7d9ab23ca2e25604af290]]\n2026-02-03 11:20:44 WARN [[TRAP|Redis]] timeout, reconnecting to [[TRAP|Kafka]]\n2026-02-03 11:20:49 INFO GET [[TRAP|https://api.example.com/v1/orders?page=2]]\n"},
+    {"id": "trap-templates", "text": "password = \"[[TRAP|<your-password>]]\"\napi_key = os.getenv(\"[[TRAP|API_KEY]]\")\nDB_URL = \"[[TRAP|postgres://{user}:{password}@{host}/{db}]]\"\nPAYLOAD = \"[[TRAP|eyBuYW1lOiAiZGVtbyIsICJxdHkiOiAzIH0=]]\"\n"}
+  ]
+}

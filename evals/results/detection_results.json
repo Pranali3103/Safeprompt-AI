@@ -1,0 +1,967 @@
+{
+  "environment": {
+    "python": "3.14.0",
+    "system": "Windows-11-10.0.26300-SP0",
+    "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel"
+  },
+  "configs": {
+    "regex": {
+      "warm_up_ms": 0,
+      "dev": {
+        "overall": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 7,
+          "precision": 1.0,
+          "recall": 0.5333333333333333,
+          "f1": 0.6956521739130435
+        },
+        "per_type": {
+          "ANTHROPIC_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "AWS_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "DB_PASSWORD": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "EMAIL": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "GENERIC_SECRET": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "JWT": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "PERSON": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "PHONE": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "STRIPE_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "USERNAME": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        },
+        "traps": {
+          "flagged": 0,
+          "total": 16,
+          "false_positive_rate": 0.0
+        },
+        "canary": {
+          "blocked": 1,
+          "total": 1,
+          "wrongly_blocked": 0
+        },
+        "person_recall": {
+          "indian": [
+            0,
+            2
+          ],
+          "other": [
+            0,
+            2
+          ]
+        },
+        "p50_ms": 0.03,
+        "p95_ms": 0.06,
+        "timed_calls": 300,
+        "errors": [
+          {
+            "case": "password-python",
+            "missed": [
+              "GENERIC_SECRET: T7m!kQ2z#Lp9wX4s"
+            ],
+            "extra": []
+          },
+          {
+            "case": "password-chat",
+            "missed": [
+              "GENERIC_SECRET: quiet-River88-x2"
+            ],
+            "extra": []
+          },
+          {
+            "case": "pii-comment-python",
+            "missed": [
+              "PERSON: Priya Nair",
+              "PERSON: Sarah Johnson",
+              "PHONE: (415) 555-0132"
+            ],
+            "extra": []
+          },
+          {
+            "case": "pii-log",
+            "missed": [
+              "PERSON: Michael Brown",
+              "PERSON: Rohan Deshmukh"
+            ],
+            "extra": []
+          }
+        ]
+      },
+      "held_out": {
+        "overall": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 8,
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6666666666666666
+        },
+        "per_type": {
+          "ANTHROPIC_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "AWS_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "DB_PASSWORD": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "EMAIL": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "GENERIC_SECRET": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "JWT": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "PERSON": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 5,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "PHONE": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "STRIPE_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "USERNAME": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        },
+        "traps": {
+          "flagged": 0,
+          "total": 18,
+          "false_positive_rate": 0.0
+        },
+        "canary": {
+          "blocked": 1,
+          "total": 1,
+          "wrongly_blocked": 0
+        },
+        "person_recall": {
+          "indian": [
+            0,
+            2
+          ],
+          "other": [
+            0,
+            3
+          ]
+        },
+        "p50_ms": 0.03,
+        "p95_ms": 0.05,
+        "timed_calls": 300,
+        "errors": [
+          {
+            "case": "password-js",
+            "missed": [
+              "GENERIC_SECRET: vN4&hR8yB1@cJ6dF"
+            ],
+            "extra": []
+          },
+          {
+            "case": "password-env-call",
+            "missed": [
+              "GENERIC_SECRET: Maple77-tree-Lan"
+            ],
+            "extra": []
+          },
+          {
+            "case": "pii-comment-js",
+            "missed": [
+              "PERSON: Aditya Krishnan",
+              "PERSON: Emma Thompson",
+              "PERSON: Nguyen Van Anh"
+            ],
+            "extra": []
+          },
+          {
+            "case": "pii-notes",
+            "missed": [
+              "PERSON: Meera Subramanian",
+              "PERSON: Robert Evans",
+              "PHONE: +91 98765 43210"
+            ],
+            "extra": []
+          }
+        ]
+      },
+      "rss_mb": {
+        "current": 25,
+        "peak": 25
+      },
+      "scaling": {
+        "small": {
+          "chars": 206,
+          "lines": 6,
+          "runs": 100,
+          "p50_ms": 0.06,
+          "p95_ms": 0.07
+        },
+        "medium": {
+          "chars": 4200,
+          "lines": 148,
+          "runs": 30,
+          "p50_ms": 1.02,
+          "p95_ms": 1.06
+        },
+        "large": {
+          "chars": 188106,
+          "lines": 3000,
+          "runs": 5,
+          "p50_ms": 45.47,
+          "p95_ms": 61.2
+        }
+      },
+      "rss_mb_after_large_log": {
+        "current": 26,
+        "peak": 26
+      }
+    },
+    "entropy": {
+      "warm_up_ms": 0,
+      "dev": {
+        "overall": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 5,
+          "precision": 1.0,
+          "recall": 0.6666666666666666,
+          "f1": 0.8
+        },
+        "per_type": {
+          "ANTHROPIC_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "AWS_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "DB_PASSWORD": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "EMAIL": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "GENERIC_SECRET": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "JWT": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "PERSON": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 4,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "PHONE": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "STRIPE_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "USERNAME": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        },
+        "traps": {
+          "flagged": 0,
+          "total": 16,
+          "false_positive_rate": 0.0
+        },
+        "canary": {
+          "blocked": 1,
+          "total": 1,
+          "wrongly_blocked": 0
+        },
+        "person_recall": {
+          "indian": [
+            0,
+            2
+          ],
+          "other": [
+            0,
+            2
+          ]
+        },
+        "p50_ms": 0.06,
+        "p95_ms": 0.12,
+        "timed_calls": 300,
+        "errors": [
+          {
+            "case": "pii-comment-python",
+            "missed": [
+              "PERSON: Priya Nair",
+              "PERSON: Sarah Johnson",
+              "PHONE: (415) 555-0132"
+            ],
+            "extra": []
+          },
+          {
+            "case": "pii-log",
+            "missed": [
+              "PERSON: Michael Brown",
+              "PERSON: Rohan Deshmukh"
+            ],
+            "extra": []
+          }
+        ]
+      },
+      "held_out": {
+        "overall": {
+          "tp": 9,
+          "fp": 1,
+          "fn": 7,
+          "precision": 0.9,
+          "recall": 0.5625,
+          "f1": 0.6923076923076923
+        },
+        "per_type": {
+          "ANTHROPIC_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "AWS_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "DB_PASSWORD": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "EMAIL": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "GENERIC_SECRET": {
+            "tp": 1,
+            "fp": 1,
+            "fn": 1,
+            "precision": 0.5,
+            "recall": 0.5,
+            "f1": 0.5
+          },
+          "JWT": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "PERSON": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 5,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "PHONE": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 1,
+            "precision": null,
+            "recall": 0.0,
+            "f1": 0.0
+          },
+          "STRIPE_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "USERNAME": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        },
+        "traps": {
+          "flagged": 1,
+          "total": 18,
+          "false_positive_rate": 0.05555555555555555
+        },
+        "canary": {
+          "blocked": 1,
+          "total": 1,
+          "wrongly_blocked": 0
+        },
+        "person_recall": {
+          "indian": [
+            0,
+            2
+          ],
+          "other": [
+            0,
+            3
+          ]
+        },
+        "p50_ms": 0.05,
+        "p95_ms": 0.13,
+        "timed_calls": 300,
+        "errors": [
+          {
+            "case": "password-env-call",
+            "missed": [
+              "GENERIC_SECRET: Maple77-tree-Lan"
+            ],
+            "extra": []
+          },
+          {
+            "case": "pii-comment-js",
+            "missed": [
+              "PERSON: Aditya Krishnan",
+              "PERSON: Emma Thompson",
+              "PERSON: Nguyen Van Anh"
+            ],
+            "extra": []
+          },
+          {
+            "case": "pii-notes",
+            "missed": [
+              "PERSON: Meera Subramanian",
+              "PERSON: Robert Evans",
+              "PHONE: +91 98765 43210"
+            ],
+            "extra": []
+          },
+          {
+            "case": "trap-templates",
+            "missed": [],
+            "extra": [
+              "GENERIC_SECRET: eyBuYW1lOiAiZGVtbyIsICJxdHkiOiAzIH0="
+            ]
+          }
+        ]
+      },
+      "rss_mb": {
+        "current": 25,
+        "peak": 25
+      },
+      "scaling": {
+        "small": {
+          "chars": 206,
+          "lines": 6,
+          "runs": 100,
+          "p50_ms": 0.11,
+          "p95_ms": 0.14
+        },
+        "medium": {
+          "chars": 4200,
+          "lines": 148,
+          "runs": 30,
+          "p50_ms": 1.73,
+          "p95_ms": 2.66
+        },
+        "large": {
+          "chars": 188106,
+          "lines": 3000,
+          "runs": 5,
+          "p50_ms": 73.21,
+          "p95_ms": 77.87
+        }
+      },
+      "rss_mb_after_large_log": {
+        "current": 26,
+        "peak": 26
+      }
+    },
+    "hybrid": {
+      "warm_up_ms": 2211,
+      "dev": {
+        "overall": {
+          "tp": 13,
+          "fp": 1,
+          "fn": 2,
+          "precision": 0.9285714285714286,
+          "recall": 0.8666666666666667,
+          "f1": 0.896551724137931
+        },
+        "per_type": {
+          "ANTHROPIC_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "AWS_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "DB_PASSWORD": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "EMAIL": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "GENERIC_SECRET": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "JWT": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "PERSON": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 2,
+            "precision": 0.6666666666666666,
+            "recall": 0.5,
+            "f1": 0.5714285714285714
+          },
+          "PHONE": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "STRIPE_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "USERNAME": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        },
+        "traps": {
+          "flagged": 1,
+          "total": 16,
+          "false_positive_rate": 0.0625
+        },
+        "canary": {
+          "blocked": 1,
+          "total": 1,
+          "wrongly_blocked": 0
+        },
+        "person_recall": {
+          "indian": [
+            0,
+            2
+          ],
+          "other": [
+            2,
+            2
+          ]
+        },
+        "p50_ms": 2.93,
+        "p95_ms": 17.75,
+        "timed_calls": 300,
+        "errors": [
+          {
+            "case": "pii-comment-python",
+            "missed": [
+              "PERSON: Priya Nair"
+            ],
+            "extra": []
+          },
+          {
+            "case": "pii-log",
+            "missed": [
+              "PERSON: Rohan Deshmukh"
+            ],
+            "extra": []
+          },
+          {
+            "case": "pii-traceback",
+            "missed": [],
+            "extra": [
+              "PERSON: user_id"
+            ]
+          }
+        ]
+      },
+      "held_out": {
+        "overall": {
+          "tp": 16,
+          "fp": 3,
+          "fn": 0,
+          "precision": 0.8421052631578947,
+          "recall": 1.0,
+          "f1": 0.9142857142857143
+        },
+        "per_type": {
+          "ANTHROPIC_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "AWS_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "DB_PASSWORD": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "EMAIL": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "GENERIC_SECRET": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 0,
+            "precision": 0.6666666666666666,
+            "recall": 1.0,
+            "f1": 0.8
+          },
+          "JWT": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "PERSON": {
+            "tp": 5,
+            "fp": 2,
+            "fn": 0,
+            "precision": 0.7142857142857143,
+            "recall": 1.0,
+            "f1": 0.8333333333333334
+          },
+          "PHONE": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "STRIPE_KEY": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "USERNAME": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        },
+        "traps": {
+          "flagged": 2,
+          "total": 18,
+          "false_positive_rate": 0.1111111111111111
+        },
+        "canary": {
+          "blocked": 1,
+          "total": 1,
+          "wrongly_blocked": 0
+        },
+        "person_recall": {
+          "indian": [
+            2,
+            2
+          ],
+          "other": [
+            3,
+            3
+          ]
+        },
+        "p50_ms": 7.18,
+        "p95_ms": 17.18,
+        "timed_calls": 300,
+        "errors": [
+          {
+            "case": "anthropic-env",
+            "missed": [],
+            "extra": [
+              "PERSON: ANTHROPIC_API_KEY="
+            ]
+          },
+          {
+            "case": "trap-ids-log",
+            "missed": [],
+            "extra": [
+              "PERSON: Kafka"
+            ]
+          },
+          {
+            "case": "trap-templates",
+            "missed": [],
+            "extra": [
+              "GENERIC_SECRET: eyBuYW1lOiAiZGVtbyIsICJxdHkiOiAzIH0="
+            ]
+          }
+        ]
+      },
+      "rss_mb": {
+        "current": 156,
+        "peak": 163
+      },
+      "scaling": {
+        "small": {
+          "chars": 206,
+          "lines": 6,
+          "runs": 100,
+          "p50_ms": 16.74,
+          "p95_ms": 20.39
+        },
+        "medium": {
+          "chars": 4200,
+          "lines": 148,
+          "runs": 30,
+          "p50_ms": 44.29,
+          "p95_ms": 72.38
+        },
+        "large": {
+          "chars": 188106,
+          "lines": 3000,
+          "runs": 5,
+          "p50_ms": 7488.7,
+          "p95_ms": 11364.09
+        }
+      },
+      "rss_mb_after_large_log": {
+        "current": 239,
+        "peak": 861
+      }
+    }
+  }
+}

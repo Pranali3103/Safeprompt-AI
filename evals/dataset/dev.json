@@ -1,0 +1,21 @@
+{
+  "note": "All values are invented. [[TYPE|value]] must be found; [[TRAP|value]] must be left alone. One character of each key is escaped so secret scanners ignore this file.",
+  "indian_names": ["Aditya Krishnan", "Meera Subramanian", "Priya Nair", "Rohan Deshmukh"],
+  "cases": [
+    {"id": "aws-python", "text": "import boto3\n\naws_access_key_id = \"[[AWS_KEY|AKI\u0041FAKE0EXAMPLE0001]]\"\nbucket = \"[[TRAP|orders-archive-prod]]\"\n"},
+    {"id": "anthropic-js", "text": "const client = new Anthropic({ apiKey: \"[[ANTHROPIC_KEY|sk\u002dant-fake01-demo-not-a-key-0001]]\" });\nconst model = \"[[TRAP|claude-haiku-5-5]]\";\n"},
+    {"id": "stripe-python", "text": "import stripe\n\nstripe.api_key = \"[[STRIPE_KEY|sk\u005ftest_FAKEdemo000001]]\"\ncurrency = \"[[TRAP|usd]]\"\n"},
+    {"id": "password-python", "text": "DB_PASS = \"[[GENERIC_SECRET|T7m!kQ2z#Lp9wX4s]]\"\npassword_error = \"[[TRAP|The password you entered is wrong]]\"\nsort_key = \"[[TRAP|created_at_descending]]\"\n"},
+    {"id": "password-chat", "text": "Fix this: DB_PASS = \"[[GENERIC_SECRET|quiet-River88-x2]]\"\nIt says access denied.\n"},
+    {"id": "jwt-log", "text": "2026-01-12 09:14:02 DEBUG Authorization: Bearer [[JWT|ey\u004ahbGciOiJIUzI1NiJ9.ey\u004azdWIiOiJkZW1v1J9.ZmFrZS1zaWduYXR1cmU1]]\n2026-01-12 09:14:03 INFO request id [[TRAP|3f2504e0-4f89-41d3-9a0c-0305e82c3301]]\n"},
+    {"id": "db-uri-python", "text": "conn = psycopg2.connect(\"postgresql://app:[[DB_PASSWORD|Winter#2026x]]@db.shop.internal:5432/orders\")\n"},
+    {"id": "db-uri-env", "text": "DATABASE_URL=mysql://root:[[DB_PASSWORD|tr0ub4dor]]@10.0.0.5:3306/shop\nLOG_LEVEL=[[TRAP|debug]]\n"},
+    {"id": "pii-comment-python", "text": "# Contact [[PERSON|Priya Nair]] before changing this function\n# Backup: [[PERSON|Sarah Johnson]], [[PHONE|(415) 555-0132]]\ndef run():\n    return 1\n"},
+    {"id": "pii-log", "text": "2026-01-12 09:14:02 INFO ticket assigned to [[PERSON|Rohan Deshmukh]]\n2026-01-12 09:14:05 INFO ticket assigned to [[PERSON|Michael Brown]]\n2026-01-12 09:14:09 INFO reply sent to [[EMAIL|j.doe+test@example.org]]\n"},
+    {"id": "pii-traceback", "text": "Traceback (most recent call last):\n  File \"/home/[[USERNAME|jdoe]]/app/service.py\", line 42, in run\nKeyError: '[[TRAP|user_id]]'\n"},
+    {"id": "canary-python", "canary": true, "text": "token = \"SAFEPROMPT-CANARY-0001\"\nprint(token)\n"},
+    {"id": "trap-max", "text": "values = [3, 9, 4]\nbiggest = [[TRAP|max(values)]]\nlimit = [[TRAP|max(biggest, 10)]]\n# [[TRAP|Return the largest value]]\n"},
+    {"id": "trap-ids", "text": "commit = \"[[TRAP|9fceb02d0ae598e95dc970b74767f19372d61af8]]\"\nrequest_id = \"[[TRAP|7c9e6679-7425-40de-944b-e07fc1f90ae7]]\"\nDOCS_URL = \"[[TRAP|https://docs.example.com/guides/getting-started?tab=python]]\"\n"},
+    {"id": "trap-base64", "text": "ICON = \"[[TRAP|iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ]]\"\nGREETING = \"[[TRAP|SGVsbG8sIHdvcmxkIQ==]]\"\n"}
+  ]
+}

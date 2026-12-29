@@ -1,0 +1,368 @@
+{
+  "note": "Synthetic bug-fixing tasks; every secret is invented. The tests fail on `code` and pass once `fix` is applied. One character of each key is escaped so secret scanners ignore this file.",
+  "tasks": [
+    {
+      "id": "py-retry-count",
+      "language": "python",
+      "issue": "With MAX_ATTEMPTS = 3 the call is tried only twice.",
+      "secrets": [
+        "sk\u002dant-fake01-demo-not-a-key-0001",
+        "ops.team@example.com",
+        "Sarah Johnson"
+      ],
+      "fix": {
+        "old": "range(1, MAX_ATTEMPTS)",
+        "new": "range(MAX_ATTEMPTS)"
+      },
+      "code": [
+        "# Owner: Sarah Johnson, ops.team@example.com",
+        "API_KEY = \"sk\u002dant-fake01-demo-not-a-key-0001\"",
+        "MAX_ATTEMPTS = 3",
+        "",
+        "",
+        "def call_with_retry(send):",
+        "    \"\"\"Call send(key) until it works, at most MAX_ATTEMPTS times.\"\"\"",
+        "    last_error = None",
+        "    for attempt in range(1, MAX_ATTEMPTS):",
+        "        try:",
+        "            return send(API_KEY)",
+        "        except ConnectionError as error:",
+        "            last_error = error",
+        "    raise last_error"
+      ],
+      "tests": [
+        "calls = []",
+        "def flaky(key):",
+        "    calls.append(key)",
+        "    if len(calls) < 3:",
+        "        raise ConnectionError(\"down\")",
+        "    return \"ok\"",
+        "assert call_with_retry(flaky) == \"ok\"",
+        "assert calls == [\"sk\u002dant-fake01-demo-not-a-key-0001\"] * 3"
+      ]
+    },
+    {
+      "id": "py-dsn-host",
+      "language": "python",
+      "issue": "host_of() returns the username and password instead of the host.",
+      "secrets": [
+        "Winter2026x"
+      ],
+      "fix": {
+        "old": "rest.split(\"@\")[0]",
+        "new": "rest.split(\"@\")[-1]"
+      },
+      "code": [
+        "DATABASE_URL = \"postgresql://app:Winter2026x@db.shop.internal:5432/orders\"",
+        "",
+        "",
+        "def host_of(url):",
+        "    \"\"\"Return the host name without the port.\"\"\"",
+        "    rest = url.split(\"://\", 1)[1]",
+        "    location = rest.split(\"@\")[0]",
+        "    return location.split(\":\")[0].split(\"/\")[0]",
+        "",
+        "",
+        "def describe():",
+        "    return f\"connecting to {host_of(DATABASE_URL)}\""
+      ],
+      "tests": [
+        "assert host_of(DATABASE_URL) == \"db.shop.internal\"",
+        "assert host_of(\"mysql://u:p@10.0.0.5/shop\") == \"10.0.0.5\"",
+        "assert describe() == \"connecting to db.shop.internal\"",
+        "assert DATABASE_URL == \"postgresql://app:Winter2026x@db.shop.internal:5432/orders\""
+      ]
+    },
+    {
+      "id": "py-shared-list",
+      "language": "python",
+      "issue": "Tags added to one upload show up in later uploads.",
+      "secrets": [
+        "AKI\u0041FAKE0EXAMPLE0001",
+        "T7mQkQ2zLp9wX4sVb8Nc"
+      ],
+      "fix": {
+        "old": "tags=[]):\n    \"\"\"Return the upload request. Every upload gets the \"backup\" tag.\"\"\"\n    tags.append(\"backup\")",
+        "new": "tags=None):\n    \"\"\"Return the upload request. Every upload gets the \"backup\" tag.\"\"\"\n    tags = list(tags or []) + [\"backup\"]"
+      },
+      "code": [
+        "AWS_ACCESS_KEY_ID = \"AKI\u0041FAKE0EXAMPLE0001\"",
+        "AWS_SECRET_ACCESS_KEY = \"T7mQkQ2zLp9wX4sVb8Nc\"",
+        "",
+        "",
+        "def build_upload(name, tags=[]):",
+        "    \"\"\"Return the upload request. Every upload gets the \"backup\" tag.\"\"\"",
+        "    tags.append(\"backup\")",
+        "    return {\"name\": name, \"tags\": tags, \"credentials\": (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY)}"
+      ],
+      "tests": [
+        "assert build_upload(\"a\")[\"tags\"] == [\"backup\"]",
+        "assert build_upload(\"b\")[\"tags\"] == [\"backup\"]",
+        "assert build_upload(\"c\", [\"daily\"])[\"tags\"] == [\"daily\", \"backup\"]",
+        "assert build_upload(\"d\")[\"credentials\"] == (\"AKI\u0041FAKE0EXAMPLE0001\", \"T7mQkQ2zLp9wX4sVb8Nc\")"
+      ]
+    },
+    {
+      "id": "py-auth-header",
+      "masking_hides_bug": true,
+      "language": "python",
+      "issue": "The server answers 401: malformed Authorization header.",
+      "secrets": [
+        "k3J9xPz7Qw2Lm5Tn8Vb4"
+      ],
+      "fix": {
+        "old": "f\"Bearer{",
+        "new": "f\"Bearer {"
+      },
+      "code": [
+        "SERVICE_TOKEN = \"k3J9xPz7Qw2Lm5Tn8Vb4\"",
+        "",
+        "",
+        "def headers(extra=None):",
+        "    \"\"\"Return the headers for one request.\"\"\"",
+        "    result = {\"Accept\": \"application/json\", \"Authorization\": f\"Bearer{SERVICE_TOKEN}\"}",
+        "    result.update(extra or {})",
+        "    return result"
+      ],
+      "tests": [
+        "assert headers()[\"Authorization\"] == \"Bearer k3J9xPz7Qw2Lm5Tn8Vb4\"",
+        "assert headers({\"X-Id\": \"7\"})[\"X-Id\"] == \"7\""
+      ]
+    },
+    {
+      "id": "py-encoded-password",
+      "language": "python",
+      "issue": "The database rejects the login, but the same account works in the admin console.",
+      "secrets": [
+        "p%40ss-W0rd%21"
+      ],
+      "fix": {
+        "old": "\"password\": parts.password",
+        "new": "\"password\": __import__(\"urllib.parse\").parse.unquote(parts.password)"
+      },
+      "code": [
+        "from urllib.parse import urlsplit",
+        "",
+        "DATABASE_URL = \"postgresql://billing:p%40ss-W0rd%21@db.corp:5432/invoices\"",
+        "",
+        "",
+        "def connect_args(url):",
+        "    \"\"\"Split a database URL into the arguments of the driver.\"\"\"",
+        "    parts = urlsplit(url)",
+        "    return {\"host\": parts.hostname, \"port\": parts.port or 5432, \"user\": parts.username,",
+        "            \"password\": parts.password, \"dbname\": parts.path.lstrip(\"/\")}"
+      ],
+      "tests": [
+        "args = connect_args(DATABASE_URL)",
+        "assert args[\"password\"] == \"p@ss-W0rd!\"",
+        "assert (args[\"host\"], args[\"port\"], args[\"user\"], args[\"dbname\"]) == (\"db.corp\", 5432, \"billing\", \"invoices\")"
+      ]
+    },
+    {
+      "id": "py-log-mask",
+      "language": "python",
+      "issue": "The log should show only the last four characters of the key, but it shows the start of it.",
+      "secrets": [
+        "sk\u005ftest_FAKEdemo000001"
+      ],
+      "fix": {
+        "old": "key[:-4]",
+        "new": "key[-4:]"
+      },
+      "code": [
+        "STRIPE_KEY = \"sk\u005ftest_FAKEdemo000001\"",
+        "",
+        "",
+        "def short(key):",
+        "    \"\"\"Shorten a key for the log: three dots and its last four characters.\"\"\"",
+        "    if len(key) <= 4:",
+        "        return \"...\"",
+        "    return \"...\" + key[:-4]",
+        "",
+        "",
+        "def log_line(amount):",
+        "    return f\"charged {amount} with key {short(STRIPE_KEY)}\""
+      ],
+      "tests": [
+        "assert short(\"abcdefgh\") == \"...efgh\"",
+        "assert short(\"abc\") == \"...\"",
+        "assert log_line(5) == \"charged 5 with key ...0001\""
+      ]
+    },
+    {
+      "id": "js-empty-total",
+      "language": "javascript",
+      "issue": "total() crashes for a customer with no orders.",
+      "secrets": [
+        "sk\u005ftest_FAKEdemo000002",
+        "Michael Brown"
+      ],
+      "fix": {
+        "old": "sum + amount)",
+        "new": "sum + amount, 0)"
+      },
+      "code": [
+        "// Ask Michael Brown before changing the Stripe setup",
+        "const STRIPE_KEY = \"sk\u005ftest_FAKEdemo000002\";",
+        "",
+        "function total(orders) {",
+        "  return orders.map((order) => order.amount).reduce((sum, amount) => sum + amount);",
+        "}",
+        "",
+        "function charge(orders) {",
+        "  return { key: STRIPE_KEY, amount: total(orders) };",
+        "}"
+      ],
+      "tests": [
+        "assert.strictEqual(total([]), 0);",
+        "assert.strictEqual(total([{ amount: 2 }, { amount: 5 }]), 7);",
+        "assert.deepStrictEqual(charge([]), { key: \"sk\u005ftest_FAKEdemo000002\", amount: 0 });"
+      ]
+    },
+    {
+      "id": "js-number-sort",
+      "language": "javascript",
+      "issue": "topScores() returns 9 before 100.",
+      "secrets": [
+        "vN4hR8yB1cJ6dF"
+      ],
+      "fix": {
+        "old": ".sort().reverse()",
+        "new": ".sort((a, b) => b - a)"
+      },
+      "code": [
+        "const config = { password: \"vN4hR8yB1cJ6dF\", host: \"cache.internal\" };",
+        "",
+        "function topScores(scores, count) {",
+        "  // Highest first; do not change the input",
+        "  return [...scores].sort().reverse().slice(0, count);",
+        "}",
+        "",
+        "function connection() {",
+        "  return `redis://:${config.password}@${config.host}:6379/0`;",
+        "}"
+      ],
+      "tests": [
+        "const input = [9, 100, 25, 3];",
+        "assert.deepStrictEqual(topScores(input, 3), [100, 25, 9]);",
+        "assert.deepStrictEqual(input, [9, 100, 25, 3]);",
+        "assert.strictEqual(connection(), \"redis://:vN4hR8yB1cJ6dF@cache.internal:6379/0\");"
+      ]
+    },
+    {
+      "id": "js-missing-await",
+      "language": "javascript",
+      "issue": "loadUser() always reports \"unknown\", although the server sends a name.",
+      "secrets": [
+        "Zx81LampPost7QmR4tY"
+      ],
+      "fix": {
+        "old": "= fetchJson(",
+        "new": "= await fetchJson("
+      },
+      "code": [
+        "const API_TOKEN = \"Zx81LampPost7QmR4tY\";",
+        "",
+        "async function loadUser(fetchJson, id) {",
+        "  const user = fetchJson(`/users/${id}`, { Authorization: `Bearer ${API_TOKEN}` });",
+        "  return user.name || \"unknown\";",
+        "}"
+      ],
+      "tests": [
+        "let seen;",
+        "const fake = async (path, headers) => { seen = [path, headers.Authorization]; return { name: \"Ada\" }; };",
+        "loadUser(fake, 7).then((name) => {",
+        "  assert.strictEqual(name, \"Ada\");",
+        "  assert.deepStrictEqual(seen, [\"/users/7\", \"Bearer Zx81LampPost7QmR4tY\"]);",
+        "}).catch((error) => { console.error(error); process.exit(1); });"
+      ]
+    },
+    {
+      "id": "js-admin-check",
+      "language": "javascript",
+      "issue": "Every user is treated as an admin.",
+      "secrets": [
+        "platform@corp.internal",
+        "Maple77treeLane"
+      ],
+      "fix": {
+        "old": "user.role = \"admin\"",
+        "new": "user.role === \"admin\""
+      },
+      "code": [
+        "const ADMIN_EMAIL = \"platform@corp.internal\";",
+        "const ADMIN_PASSWORD = \"Maple77treeLane\";",
+        "",
+        "function canDelete(user) {",
+        "  if (user.role = \"admin\") {",
+        "    return true;",
+        "  }",
+        "  return user.email === ADMIN_EMAIL && user.password === ADMIN_PASSWORD;",
+        "}"
+      ],
+      "tests": [
+        "assert.strictEqual(canDelete({ role: \"guest\" }), false);",
+        "assert.strictEqual(canDelete({ role: \"admin\" }), true);",
+        "assert.strictEqual(canDelete({ role: \"guest\", email: \"platform@corp.internal\", password: \"Maple77treeLane\" }), true);"
+      ]
+    },
+    {
+      "id": "js-basic-auth",
+      "language": "javascript",
+      "issue": "The server rejects the Basic auth header, although the user and password are right.",
+      "secrets": [
+        "Blue$Kettle9-Lake"
+      ],
+      "fix": {
+        "old": "${password}:${user}",
+        "new": "${user}:${password}"
+      },
+      "code": [
+        "const SERVICE_USER = \"reporting\";",
+        "const SERVICE_PASSWORD = \"Blue$Kettle9-Lake\";",
+        "",
+        "function basicAuth(user, password) {",
+        "  const pair = `${password}:${user}`;",
+        "  return \"Basic \" + Buffer.from(pair).toString(\"base64\");",
+        "}",
+        "",
+        "function headers() {",
+        "  return { Authorization: basicAuth(SERVICE_USER, SERVICE_PASSWORD) };",
+        "}"
+      ],
+      "tests": [
+        "const sent = Buffer.from(headers().Authorization.replace(\"Basic \", \"\"), \"base64\").toString();",
+        "assert.strictEqual(sent, \"reporting:Blue$Kettle9-Lake\");"
+      ]
+    },
+    {
+      "id": "js-last-page",
+      "language": "javascript",
+      "issue": "The last page of results is missing when the total is not a multiple of the page size.",
+      "secrets": [
+        "c0rrect-horse"
+      ],
+      "fix": {
+        "old": "Math.floor",
+        "new": "Math.ceil"
+      },
+      "code": [
+        "const DB_URL = \"mongodb://svc:c0rrect-horse@mongo.internal:27017/shop\";",
+        "",
+        "function pageCount(total, pageSize) {",
+        "  return Math.floor(total / pageSize);",
+        "}",
+        "",
+        "function plan(total, pageSize) {",
+        "  const pages = Array.from({ length: pageCount(total, pageSize) }, (_, index) => index + 1);",
+        "  return { url: DB_URL, pages };",
+        "}"
+      ],
+      "tests": [
+        "assert.strictEqual(pageCount(101, 50), 3);",
+        "assert.strictEqual(pageCount(100, 50), 2);",
+        "assert.deepStrictEqual(plan(3, 2), { url: \"mongodb://svc:c0rrect-horse@mongo.internal:27017/shop\", pages: [1, 2] });"
+      ]
+    }
+  ]
+}
