@@ -6,25 +6,35 @@ Its local proxy puts the real values back into the answer, and detection uses fi
 **[Architecture](docs/architecture.md)** · **ADRs** [01](docs/adr/01-local-deterministic-boundary.md) [02](docs/adr/02-code-scoping-and-secret-layers.md) [03](docs/adr/03-local-pii-detection-presidio.md) [04](docs/adr/04-ram-vault-and-sse-restorer.md) · **Evals** [detection](evals/results/detection_summary.md) [bug fixing](evals/results/fidelity_summary.md) · **[Agent Skill](skills/masked-code-debug/SKILL.md)**
 
 ```text
-┌─ Your machine ───────────────────────────────────────────────────┐
-│ Claude Code ──> Hook: allows or blocks, never masks              │
-│ Terminal ─────> CLI:  scans or redacts files                     │
-│                                                                  │
-│ Proxy, hook and CLI all use the same core engine:                │
-│ canary, regex, keyword + entropy, Presidio                       │
-│                                                                  │
-│ AI tool                                                          │
-│   │ ▲                                                            │
-│   │ │  postgres://app:Winter2026x@db.internal/orders             │
-│   ▼ │                                                            │
-│ Proxy: masks requests, restores replies                          │
-└───┬─▲────────────────────────────────────────────────────────────┘
-    │ │  postgres://app:<DB_PASSWORD_1>@db.internal/orders
-    ▼ │
-  Cloud LLM
+WITHOUT SAFEPROMPT
+
+  Your machine    postgres://app:Winter2026x@db.internal/orders
+       │
+       ▼
+  Cloud LLM       postgres://app:Winter2026x@db.internal/orders
+                                 ^^^^^^^^^^^ real password leaves your machine
+
+
+WITH SAFEPROMPT (proxy)
+
+  Your machine    postgres://app:Winter2026x@db.internal/orders
+       │
+       ▼
+  SafePrompt      masks the password on your machine
+       │
+       ▼
+  Cloud LLM       postgres://app:<DB_PASSWORD_1>@db.internal/orders
+       │
+       ▼
+  SafePrompt      puts the real password back into the reply
+       │
+       ▼
+  Your machine    postgres://app:Winter2026x@db.internal/orders
 ```
 
 Only the password in the database URI is masked. The user, host and database name stay visible, so the model can still give a usable command.
+
+The CLI scans or redacts files, and the Claude Code hook allows or blocks prompts without masking them. Both use the same detection engine as the proxy.
 
 **In detail:** see the [trust boundary](docs/architecture.md#trust-boundary) for what stays on your laptop and what reaches the cloud, and [Inside SafePrompt Local](docs/architecture.md#inside-safeprompt-local) for each step of the engine.
 
