@@ -1,50 +1,52 @@
 # SafePrompt AI
 
-SafePrompt AI is a local-first secret and PII boundary for AI coding agents.
-It is designed to replace secrets and personal data with typed placeholders such as `<AWS_KEY_1>` before a request leaves your machine, then restore the real values in the response.
-Detection is deterministic and runs locally: no second LLM screens your code.
+SafePrompt finds secrets and personal data in code and logs on your own machine and replaces them with tags such as `<AWS_KEY_1>` before the text reaches an AI model.
+Its local proxy puts the real values back into the answer, and detection uses fixed rules and a small local language model, never a second LLM.
 
-![SafePrompt trust boundary: laptop vs. cloud LLM](docs/assets/safeprompt-architecture.png)
+**[Architecture](docs/architecture.md)** · **ADRs** [01](docs/adr/01-local-deterministic-boundary.md) [02](docs/adr/02-code-scoping-and-secret-layers.md) [03](docs/adr/03-local-pii-detection-presidio.md) [04](docs/adr/04-ram-vault-and-sse-restorer.md) · **Evals** [detection](evals/results/detection_summary.md) [bug fixing](evals/results/fidelity_summary.md) · **[Agent Skill](skills/masked-code-debug/SKILL.md)**
 
-> *Note: SafePrompt's detection and masking engine (`src/core/`) has zero LLM SDK imports. v1 ships with the local Anthropic proxy and Claude Code hook first; OpenAI/ChatGPT, Gemini, or other coding tools plug in as thin adapters under `src/adapters/` without touching the core.*
+```mermaid
+flowchart LR
+    subgraph local["Your machine"]
+        tool["AI tool"]
+        shell["Terminal"]
+        proxy["Proxy<br/>masks and restores"]
+        hook["Claude Code hook<br/>allows or blocks"]
+        cli["CLI<br/>scan or redact"]
+        core["Core engine<br/>canary, regex, keyword and entropy, Presidio"]
+    end
+    llm["Cloud LLM"]
 
-## v1 Scope (Threat Model & Non-Goals)
-
-SafePrompt's v1 goal is **not** to catch every possible secret on Earth. It is to **stop real hardcoded credentials, auth tokens, and PII from leaving a developer's machine in code or logs, without breaking code syntax or blinding the AI.**
-
-| Category | IN Scope (v1 — Must Catch) | OUT of Scope (v1 — Deliberately Deferred) |
-| :--- | :--- | :--- |
-| **Tripwires** | Configured canary/honeytoken strings (`CANARY` — hard-blocked in the core via `CanaryTripError`; the proxy answers HTTP 403 and sends nothing). | Dynamic canary rotation or alerting backends. |
-| **Structured Keys & Tokens** | Vendor API keys (`AWS_KEY`, `ANTHROPIC_KEY`, `STRIPE_KEY`), `JWT`s, and the password in a database URI (`DB_PASSWORD`). The username, host, port and database name stay visible, so the AI can still give a usable command. | Exhaustive 100+ vendor regex catalogs (GitHub, Slack, GCP, etc.). |
-| **Passwords & Generic Secrets** | Inside quoted strings in source code, and quoted assignments in prose and logs such as `Fix this: DB_PASS = "..."`: non-placeholder values assigned to sensitive variables (`DB_PASS`, `API_SECRET`, `PGPASSWORD`, `dbpass`, `API_KEYS`, etc.), bcrypt hashes (`$2b$12$...`), bare `Bearer`/`Basic`/`Token <secret>` strings, and high-entropy random strings (20+ chars) in neutral variables. In quoted strings, comments and plain-text logs: `Authorization: Bearer`/`Basic`/`Token <secret>` headers. | Unquoted passwords, bcrypt hashes and random strings in comments or plain-text logs, runtime-concatenated secrets (`"AK" + "IA..."`), encrypted/base64-obfuscated blobs, or secrets split across files. |
-| **PII & Local Identity** | Emails (including `.internal`, `.local`, `.corp`), OS usernames in file paths (`/Users/`, `/home/`, `C:\Users\`), and `PERSON`/`PHONE` inside comments and plain-text logs. | `PERSON`/`PHONE` inside quoted code strings or docstrings (intentionally skipped to reduce noise and latency). |
-| **Input Formats** | Python, JavaScript, and TypeScript source code + plain-text logs/stack traces. The proxy and hook also read code inside Markdown fences and Claude Code's line-numbered file output. | Full AST parsing for `.env`, YAML, JSON, or TOML configs (format-matched keys like `AKIA...` still trigger regex in plain text; unquoted `DB_PASS=...` does not). |
-
-`PERSON`/`PHONE` detection is best-effort: it uses the lightweight local `en_core_web_sm` model, which misses some names such as "Priya Nair". See [Known v1 Limitations](#known-v1-limitations--deferred-to-v2).
-
-By default the proxy also appends a short note to the `system` prompt of every request, telling Claude to copy tags such as `<AWS_KEY_1>` exactly and not to guess what they hide. Turn it off with `--no-tag-hint`.
-
-The exact matching rules are in [ADR 02](docs/adr/02-code-scoping-and-secret-layers.md).
-
-## Quickstart
-
-The core engine, the Anthropic proxy, the Claude Code hook, the `scan`/`redact` CLI and the evals are implemented. The core types in `src/core/models.py` use only the standard library, so this check needs nothing installed. Tested on Python 3.14. From the repository root:
-
-```bash
-python -c "from src.core.models import EntityType; print([e.value for e in EntityType])"
+    tool <-->|"postgres://app:Winter2026x@db.internal/orders"| proxy
+    proxy <-->|"postgres://app:&lt;DB_PASSWORD_1&gt;@db.internal/orders"| llm
+    tool -->|"prompt or tool call"| hook
+    hook -.->|"unchanged, only if allowed"| llm
+    shell --> cli
+    proxy --> core
+    hook --> core
+    cli --> core
 ```
 
-This prints the entity types that placeholders are built from.
+Only the password in the database URI is masked. The user, host and database name stay visible, so the model can still give a usable command.
 
-## Evaluation Results
+## Prior Art & Positioning
 
-All data is synthetic, and the numbers come from one Windows 11 laptop with Python 3.14. The samples are small (15 cases per split, 12 bug-fixing tasks), so read them as a check, not as a guarantee. The detector was not changed after these runs.
+Masking and restoring secrets is not a new idea. This is what each approach leaves open:
 
-### Detection
+| Approach | What it does | What it leaves open |
+|---|---|---|
+| [Claude Code controls](https://code.claude.com/docs/en/security) | Permissions, deny rules and a sandbox limit what Claude can read and run | They control access. The security docs describe no masking inside content that Claude is allowed to read |
+| LiteLLM with [Presidio](https://docs.litellm.ai/docs/proxy/guardrails/pii_masking_v2) | A gateway masks personal data and can restore it | Needs two Presidio containers. [Secret detection](https://docs.litellm.ai/docs/proxy/guardrails/secret_detection) is a separate Enterprise feature that replaces values with `[REDACTED]` |
+| Proxies with Gitleaks rules, such as [lmsk](https://github.com/HugoLopes45/lmsk), [veil](https://github.com/gamaro7/veil) and [llm-redact-proxy](https://github.com/CupOfGeo/llm-redact-proxy) | Mask and restore locally, with far more key formats than SafePrompt | Their READMEs do not describe using the syntax tree to choose what to scan |
+| [Cloud DLP](https://docs.cloud.google.com/sensitive-data-protection/docs/sensitive-data-protection-overview) | A managed API inspects and de-identifies content | The raw text must first be sent to the cloud service |
 
-```bash
-python evals/eval_detection.py
-```
+**The gap SafePrompt targets** is the combination: it reads Python, JavaScript and TypeScript syntax to decide what to check, detects names and phone numbers locally, keeps the secret mapping in memory only, and publishes whether Claude can still fix masked code. If you need the widest range of key formats, a Gitleaks-based tool is the better choice today.
+
+## Measured Evaluation Results
+
+All data is synthetic, the samples are small, and timings come from one Windows 11 laptop. Treat these numbers as a check, not a guarantee.
+
+**Detection:** 15 cases per split. A result counts only if the type and exact position are right.
 
 | Split | Configuration | Precision | Recall | F1 | FPR (traps) | Canary blocked | p50 (ms) | p95 (ms) | RSS now / peak (MB) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -55,39 +57,9 @@ python evals/eval_detection.py
 | held-out | Regex + Entropy | 0.90 | 0.56 | 0.69 | 1/18 (6%) | 1/1 | 0.05 | 0.13 | 25 / 25 |
 | held-out | Full Hybrid | 0.84 | 1.00 | 0.91 | 2/18 (11%) | 1/1 | 7.18 | 17.18 | 156 / 163 |
 
-A detection counts only if its type and exact position match the label. FPR is the share of harmless values, such as UUIDs, Git SHAs and `sort_key` strings, that were masked by mistake. The Full Hybrid finds more, but it also makes more mistakes and uses more time and memory. Regex-only and Regex + Entropy run without Tree-sitter.
+FPR is the share of harmless values, such as UUIDs and Git SHAs, that were masked by mistake. The Full Hybrid finds more, but makes more mistakes and uses more time and memory.
 
-Full Hybrid by type, both splits together:
-
-| Type | Labels | Precision | Recall | F1 |
-|---|---|---|---|---|
-| ANTHROPIC_KEY | 2 | 1.00 | 1.00 | 1.00 |
-| AWS_KEY | 2 | 1.00 | 1.00 | 1.00 |
-| DB_PASSWORD | 4 | 1.00 | 1.00 | 1.00 |
-| EMAIL | 2 | 1.00 | 1.00 | 1.00 |
-| GENERIC_SECRET | 4 | 0.80 | 1.00 | 0.89 |
-| JWT | 2 | 1.00 | 1.00 | 1.00 |
-| PERSON | 9 | 0.70 | 0.78 | 0.74 |
-| PHONE | 2 | 1.00 | 1.00 | 1.00 |
-| STRIPE_KEY | 2 | 1.00 | 1.00 | 1.00 |
-| USERNAME | 2 | 1.00 | 1.00 | 1.00 |
-
-Speed of the Full Hybrid by input size (p95 of the large log is the slowest of 5 runs):
-
-| Input | Configuration | Lines | Runs | p50 (ms) | p95 (ms) |
-|---|---|---|---|---|---|
-| small (206 characters) | Full Hybrid | 6 | 100 | 16.74 | 20.39 |
-| medium (4200 characters) | Full Hybrid | 148 | 30 | 44.29 | 72.38 |
-| large (188106 characters) | Full Hybrid | 3000 | 5 | 7488.7 | 11364.09 |
-
-### Can Claude still fix the bug?
-
-```bash
-python evals/eval_claude_fidelity.py --dry-run   # offline check of the tasks
-python evals/eval_claude_fidelity.py --bedrock   # live and billed
-```
-
-Claude Haiku 5.5 (`us.anthropic.claude-haiku-5-5`) was asked to fix 6 Python and 6 JavaScript bugs, once per setup. SafePrompt restored the secrets, then unit tests checked the code.
+**Can Claude still fix the bug?** Claude Haiku 5.5 was asked to fix 12 Python and JavaScript bugs. Unit tests checked the restored code.
 
 | Setup | Code parses | Tests pass | All tags kept | Median latency (ms) | Input tokens | Output tokens | Estimated cost (USD) |
 |---|---|---|---|---|---|---|---|
@@ -95,34 +67,98 @@ Claude Haiku 5.5 (`us.anthropic.claude-haiku-5-5`) was asked to fix 6 Python and
 | Masked + basic prompt | 12/12 | 12/12 | 11/12 | 1936 | 2487 | 4126 | 0.0025 |
 | Masked + skill | 12/12 | 11/12 | 12/12 | 2343 | 24651 | 6025 | 0.0060 |
 
-With the basic prompt, masking did not stop Claude from fixing these bugs. The one failure, with the skill, was `f"Bearer{SERVICE_TOKEN}"`: masking the whole string hid the missing space. This is a single run per setup, so a difference of one task can be chance. **The skill did not improve the result here**, and it used about ten times as many input tokens. These tasks do not cover what the skill is mainly for, such as questions about a hidden value or a missing one. The cost is an estimate from Anthropic's list prices plus 10% for a regional endpoint.
+- **Single run per arm,** so a difference of one task can be chance.
+- **The one failure was `f"Bearer{SERVICE_TOKEN}"`.** The bug was a missing space, but the whole string was masked, which hid it. With the skill, Claude kept the tag, and the bug stayed.
+- **The [skill](skills/masked-code-debug/SKILL.md) did not help here** and used about 10 times as many input tokens. It is designed for hidden values and missing tags, which `evals/` does not benchmark yet.
 
-Full reports, including every failure: [detection](evals/results/detection_summary.md) and [bug fixing](evals/results/fidelity_summary.md).
+Results by type, input size and failure are in the [detection](evals/results/detection_summary.md) and [bug-fixing](evals/results/fidelity_summary.md) reports. To repeat the offline detection run, use `pip install -e ".[evals]"`, then `python evals/eval_detection.py`. It overwrites the reports.
+
+## 5-Minute Quickstart
+
+Needs Python 3.10 or later; tested on 3.14. In a virtual environment, from the repository root:
+
+```bash
+pip install -e .
+python -m spacy download en_core_web_sm
+```
+
+The code parsers download on first use. After that, detection works offline.
+
+### A. Mask text offline
+
+```bash
+echo 'DB_PASS = "hunter2!x"  # ask Sarah Johnson' | python -m src.adapters.cli redact -
+# DB_PASS = "<GENERIC_SECRET_1>"  # ask <PERSON_1>
+```
+
+`scan` lists what would be masked. Both commands also accept a file path instead of `-`.
+
+### B. Run the proxy
+
+```bash
+python -m src.adapters.anthropic_proxy
+```
+
+In the terminal where you start your AI tool:
+
+```bash
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8000    # PowerShell: $env:ANTHROPIC_BASE_URL = "http://127.0.0.1:8000"
+```
+
+- `--mock` answers locally, so you can try it without calling Anthropic.
+- `--no-tag-hint` stops the proxy from adding a [short note about tags](docs/architecture.md#tag-hint) to each request.
+- Claude Code on Amazon Bedrock does not use this address. Use the hook there.
+
+### C. Set up the Claude Code hook
+
+The hook blocks prompts and tool calls that contain a secret or an email address. It cannot mask them. Save this as `safeprompt-hook.json`:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "python -m src.adapters.claude_hook", "timeout": 30, "onFailure": "block"}]}
+    ],
+    "PreToolUse": [
+      {"matcher": "*", "hooks": [{"type": "command", "command": "python -m src.adapters.claude_hook", "timeout": 30, "onFailure": "block"}]}
+    ]
+  }
+}
+```
+
+With the virtual environment active, start Claude Code:
+
+```bash
+claude --settings safeprompt-hook.json
+```
+
+`onFailure` needs Claude Code 2.1.295 or later. Without it, a hook that cannot start lets everything through. Test the setup with a fake secret first.
+
+**Optional:** the [`masked-code-debug` skill](skills/masked-code-debug/SKILL.md) teaches Claude how to work with tags. To use it, copy its folder into `.claude/skills/`.
 
 ## Known v1 Limitations & Deferred to v2
 
-- **Indian names are missed more often.** With `en_core_web_sm`, the Full Hybrid found 2 of 4 Indian names and 5 of 5 others. It missed "Priya Nair" and "Rohan Deshmukh". The sample is too small for a reliable rate, and other non-Western names were not measured separately.
-- **Some harmless text is masked.** Examples from the evals: `Kafka`, `user_id` and `ANTHROPIC_API_KEY=` as names, and a base64 string as a secret.
-- **Masking can hide the bug itself.** In `f"Bearer{SERVICE_TOKEN}"` the missing space was the bug, but the whole string was masked. With the skill, Claude kept that tag and the fix failed.
-- **Large logs are slow.** A 3,000-line log took about 7.5 seconds (median), and longer when the laptop was busy. Roughly 6.5 seconds of that is Presidio's name and phone detection; Tree-sitter takes about 1 second.
-- **Short and full names are not linked.** "Sarah Johnson" and "Sarah" get separate tags, in one message or across turns. Both are masked when detected, so linking them would help Claude's understanding, not privacy.
-- **The skill costs tokens.** [`masked-code-debug`](skills/masked-code-debug/SKILL.md) used about 10 times as many input tokens in the evals. It is meant for questions about hidden values or missing tags, not for standard bug fixes. Those cases have not been evaluated yet.
-- **Restored answers contain real secrets again.** The proxy puts the real values back on your machine. Treat its answers as sensitive and check them before you share or commit them.
-- **The hook does not see tool output.** A secret printed by a command or read from a file still reaches Claude unless the proxy is used.
+**Measured or observed in v1**
 
-**Out of scope for v1:**
+- **Indian names are missed more often.** `en_core_web_sm` found 2 of 4 Indian names and 5 of 5 others. The sample is too small for a reliable rate.
+- **Some harmless text is masked,** such as `Kafka` as a name or a base64 string as a secret.
+- **Masking can hide a bug** inside the masked text, as in the `f"Bearer{SERVICE_TOKEN}"` failure above.
+- **Large logs are slow.** A 3,000-line log took about 7.5 seconds, and longer on a busy laptop. About 85–90% of that is Presidio; Tree-sitter takes about 1 second. Skipping name detection on large logs is deferred.
+- **Short and full names are not linked.** "Sarah Johnson" and "Sarah" get separate tags, within one message and across turns. Both are masked when detected.
+- **Unquoted `.env` and shell values are missed,** such as `DB_PASS=Winter2026xq`. Quoted exports and known key formats such as `AKIA...` are caught.
+- **Restored answers contain real secrets again.** Treat them as sensitive before you share or commit them.
+- **The hook does not see tool output,** so a secret in a file or command result still reaches Claude. The proxy does scan tool results.
+- **The proxy has not been tested directly against `api.anthropic.com`,** only in mock mode and through a Bedrock test script.
 
-- unquoted values in `.env` files and shell exports, such as `DB_PASS=...` (known key formats such as `AKIA...` and quoted values are still caught)
-- transformer models for name detection
-- linking names across turns
-- skipping name detection on large logs
+**Structural: fixed rules cannot see these**
 
-## Documentation
+- **Hidden secrets:** base64-encoded, obfuscated, split across strings or files, or built at runtime.
+- **Indirect personal data:** text that identifies someone without a name, such as "the only nurse on the night shift".
+- **Refactored variable names:** a short password is found by its variable name, so it is missed once it moves to a neutral name such as `value`.
+- **Other content:** names and phone numbers inside code strings are skipped to reduce noise. Images and documents are forwarded without masking.
 
-- [Architecture](docs/architecture.md): system overview, module map and evaluation plan
-- [ADR 01: Local deterministic boundary](docs/adr/01-local-deterministic-boundary.md)
-- [ADR 02: Code scoping and secret layers](docs/adr/02-code-scoping-and-secret-layers.md)
-- [ADR 03: Local PII detection with Presidio](docs/adr/03-local-pii-detection-presidio.md)
-- [ADR 04: RAM vault and SSE restorer](docs/adr/04-ram-vault-and-sse-restorer.md)
-- [Skill: masked-code-debug](skills/masked-code-debug/SKILL.md): teaches an AI agent to work with masked code without altering or inventing tags
-- [Phase 1 PII notes](docs/phase-1-pii-notes.md): Presidio and spaCy background; the measured results are in ADRs 02 and 03
+**Also deferred:** transformer models for name detection, more vendor key formats, and full parsing of `.env`, YAML, JSON and TOML.
+
+## License
+
+[MIT](LICENSE)

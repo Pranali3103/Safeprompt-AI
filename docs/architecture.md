@@ -1,14 +1,18 @@
 # SafePrompt AI Architecture
 
-This document describes the intended v1 system and is updated as the code changes. The core engine in `src/core/` and the adapters in `src/adapters/` are implemented, and so are the evals in `evals/`. The reasoning behind each decision is in the [ADRs](#decision-records).
+[Back to the README](../README.md)
+
+This document describes SafePrompt v1 as implemented: the engine in `src/core/`, the adapters in `src/adapters/` and the evals in `evals/`. To install and run it, see the [README](../README.md#5-minute-quickstart). The reasoning behind each decision is in the [ADRs](#decision-records).
 
 ## Trust boundary
 
-Raw code stays on the laptop. Only masked text is meant to reach the cloud LLM, and real values are restored locally.
+Raw code stays on the laptop. The proxy sends only masked text to the cloud LLM and restores the real values locally. Values the detector misses are still sent; see the [known limitations](../README.md#known-v1-limitations--deferred-to-v2).
 
 ![Trust boundary: laptop vs. cloud LLM](assets/safeprompt-architecture.png)
 
 ## Inside SafePrompt Local
+
+This is the full path of a proxy request. The CLI stops after step 4, and the hook after step 3.
 
 ![Engine detail: parse, canary check, detect, mask, restore](assets/safeprompt-engine-detail.png)
 
@@ -20,10 +24,15 @@ Raw code stays on the laptop. Only masked text is meant to reach the cloud LLM, 
 
 Where the diagram is simplified, the ADRs take precedence:
 
-- Its timings apply only to short inputs, and the canary check has not been timed separately. The [README](../README.md#detection) has measured times by input size: a 3,000-line log takes about 7.5 seconds, mostly in Presidio.
+- It shortens the adapter file names: they are `anthropic_proxy.py` and `claude_hook.py`.
+- Layer 3 also scans plain text such as logs, not only comments.
+- Its timings apply only to short inputs, and the canary check has not been timed separately. See the measured [speed by input size](../evals/results/detection_summary.md#speed-by-input-size).
+- Overlaps are not always won by the earlier layer: a wider span that encloses another is kept. See [overlaps](adr/02-code-scoping-and-secret-layers.md#overlaps).
 - 40-character Git SHAs are skipped only when `parent_var` is neutral.
 
 ## Module map
+
+To follow the code, start with `scan_text()` in `scanning.py`, then read `parser.py`, `detector.py`, `vault.py` and `restorer.py`.
 
 | Module | Responsibility |
 |---|---|
@@ -38,29 +47,53 @@ Where the diagram is simplified, the ADRs take precedence:
 | `claude_hook.py` | Claude Code `UserPromptSubmit` and `PreToolUse` hook |
 | `cli.py` | `safeprompt scan` and `safeprompt redact` |
 | `scanning.py` | Shared helpers; unwraps code fences and line-numbered files before calling the core |
+| **`evals/`** | **Synthetic datasets, eval scripts and results** |
+| **`skills/masked-code-debug/`** | **Optional Agent Skill that teaches Claude to handle tags** |
 
-## Provider scope
+## Proxy request lifecycle
 
-v1 covers the Anthropic HTTP/SSE proxy and the Claude Code `UserPromptSubmit` and `PreToolUse` hook. OpenAI, Gemini and other tools can be added as thin adapters under `src/adapters/` without changing `src/core/`.
+1. The proxy creates a new vault for each request.
+2. It scans `system`, message text, tool results and tool inputs, and replaces what it finds. Image, document and thinking blocks are forwarded unchanged, but their text is still checked for canaries.
+3. It adds the tag hint and sends the masked request.
+4. It restores the answer from the vault: at once for a normal response, piece by piece for a stream.
+5. It clears the vault when the response ends, fails or is cancelled.
 
-## Evaluation plan
+If something goes wrong before step 3, nothing is sent:
 
-The first results are in the [README](../README.md#evaluation-results). Detection uses a dev split for tuning and a held-out split for final results; no tuning has been done on either.
-
-| Arm | Input to the model |
+| Case | Response |
 |---|---|
-| 1 | Unmasked code |
-| 2 | Masked code |
-| 3 | Masked code with the `masked-code-debug` skill |
+| Canary found | HTTP 403 |
+| Scan failed | HTTP 500 |
+| Body is not a JSON object | HTTP 400 |
 
-Comparing the arms shows how masking affects answer quality and whether the skill recovers any loss. Separately, an ablation measures what each detection layer contributes.
+By default, tool inputs are restored too, so local commands get the real values. `--no-restore-tool-inputs` leaves the tags in.
+
+### Tag hint
+
+Without help, the model may describe the tag instead of the hidden value. The proxy therefore adds a fixed note as the last part of `system`: a new text block without `cache_control` when `system` is a list, otherwise plain text.
+
+The note is sent with every request, even without secrets. Adding it later would change the prefix used for caching and the check on thinking blocks. `--no-tag-hint` turns it off.
+
+## Hook behavior
+
+The hook checks `UserPromptSubmit` and `PreToolUse` events. It cannot mask text, so it exits with code 2 to block it.
+
+- **Blocks:** canaries, keys, passwords, tokens and emails.
+- **Allows:** usernames, names and phone numbers. It does not load Presidio, which keeps it fast.
+- **Fails closed:** invalid input or a scan error also exits with code 2.
+- **Cannot start:** Claude Code then continues by default. The `onFailure` setting in the [Quickstart](../README.md#c-set-up-the-claude-code-hook) blocks instead.
+
+Messages name only the field, type, count and layer, never the value.
+
+## Evaluation design
+
+The dev split is for tuning and the held-out split for final results; no tuning has been done on either. The detection eval compares the layers, and the live eval compares unmasked code, masked code, and masked code with the skill. The scripts are in `evals/`, and the results are in the [README](../README.md#measured-evaluation-results).
 
 ## Decision records
 
 | Document | Covers |
 |---|---|
 | [ADR 01](adr/01-local-deterministic-boundary.md) | Hexagonal architecture, deterministic hot path, canary, provider scope |
-| [ADR 02](adr/02-code-scoping-and-secret-layers.md) | Tree-sitter scoping, regex, allowlist and entropy, overlaps |
+| [ADR 02](adr/02-code-scoping-and-secret-layers.md) | Tree-sitter scoping, regex, keyword and entropy rules, overlaps |
 | [ADR 03](adr/03-local-pii-detection-presidio.md) | Presidio configuration and spaCy model choice |
 | [ADR 04](adr/04-ram-vault-and-sse-restorer.md) | In-memory vault and streaming restoration |
-| [Phase 1 PII notes](phase-1-pii-notes.md) | Presidio and spaCy background; measured results are in ADRs 02 and 03 |

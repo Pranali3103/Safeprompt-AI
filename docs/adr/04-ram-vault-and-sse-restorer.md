@@ -1,6 +1,10 @@
 # ADR 04: RAM vault and SSE restorer
 
-**Status:** Proposed | **Date:** 2026-12-25
+[README](../../README.md) · [Architecture](../architecture.md)
+
+- **Status:** Accepted
+- **Date:** 2026-12-29
+- **Decider:** Author (solo project)
 
 ## Context
 
@@ -29,10 +33,10 @@ Responses also arrive as server-sent events (SSE), and a placeholder can be spli
 ## Consequences & Trade-offs
 
 - **State is lost on exit,** so there is no compliance or SIEM audit trail.
-- **Scope is a single request or session.** Placeholders from an earlier one cannot be restored.
+- **Scope is a single request.** The proxy uses a new vault each time and masks the re-sent conversation again. A placeholder that appears only in an earlier request cannot be restored.
 - **Entity type names must fit the pattern.** All current `EntityType` values do; a name containing a digit, such as `IPV4`, would not.
 
 ## References
 
-- [Phase 1 PII notes](../phase-1-pii-notes.md)
 - [ADR 01](01-local-deterministic-boundary.md): the boundary this vault sits inside
+- [Vault lifecycle](../architecture.md#proxy-request-lifecycle): when the proxy creates and clears it

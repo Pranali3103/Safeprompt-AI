@@ -107,3 +107,5 @@ a broken placeholder.
 - Every tag in your answer appears in the input, character for character.
 - Nothing you say depends on what a hidden value looks like.
 - Commands and config use the visible hosts, ports and names instead of generic ones.
+
+Part of [SafePrompt AI](https://github.com/Pranali3103/Safeprompt-AI).

@@ -1,6 +1,10 @@
 # ADR 02: Code scoping and secret layers
 
-**Status:** Proposed | **Date:** 2026-12-25
+[README](../../README.md) · [Architecture](../architecture.md)
+
+- **Status:** Accepted
+- **Date:** 2026-12-29
+- **Decider:** Author (solo project)
 
 ## Context
 
@@ -17,7 +21,7 @@ A threshold low enough to catch either secret also flags at least one look-alike
 
 Phase 1 ran on one Windows 11 machine with Python 3.14 and small hand-written samples. The results guide the design; they are not accuracy benchmarks.
 
-What v1 does and does not try to catch is defined in the README's [v1 Scope (Threat Model & Non-Goals)](../../README.md#v1-scope-threat-model--non-goals). This ADR covers the rules that implement it.
+This ADR covers the exact matching rules. What v1 misses overall is in the README under [known limitations](../../README.md#known-v1-limitations--deferred-to-v2).
 
 ## Decision
 
@@ -29,7 +33,7 @@ What v1 does and does not try to catch is defined in the README's [v1 Scope (Thr
 - Fetch grammars at install time for offline use; by default they download on first use.
 - Create parsers with `tree_sitter.Parser(get_language(name))`, as language pack 2.2.0 requires.
 
-On the small Phase 1 samples, parse and walk took under 0.5 ms in most runs, with one Python run at 0.96 ms. A later rerun took 1.50 ms for Python and 0.56 ms for JavaScript. Time grows with input size: a 3,000-line log takes about 1 second.
+On the small Phase 1 samples, parse and walk took under 0.5 ms in most runs, with one Python run at 0.96 ms. A later rerun took 1.50 ms for Python and 0.56 ms for JavaScript. Time grows with input size; the README covers [large logs](../../README.md#known-v1-limitations--deferred-to-v2).
 
 ### Layer 1: compiled regex
 
@@ -92,19 +96,15 @@ A canary stops the request before any overlap is considered. For the other layer
 ## Consequences & Trade-offs
 
 - **Hex secrets:** Layer 2 never flags hex in a neutral variable, because hex cannot exceed 4 bits per character.
-- **Database URIs stay readable:** the username, host, port and database name reach the model, so it can give a usable command. In exchange, internal host names are exposed. A password containing `@` is masked up to the last `@` in the URI.
-- **Tags need explaining:** without help, the model may describe the tag instead of the hidden value. The proxy therefore appends a fixed note as the last part of `system`: a new text block without `cache_control` when `system` is a list, otherwise plain text. It is sent with every request, even without secrets, because adding it later would change the prefix used for caching and the check on thinking blocks. `--no-tag-hint` turns it off.
+- **Database URIs stay readable:** in exchange, internal host names are exposed. A password containing `@` is masked up to the last `@` in the URI.
 - **Over-masking:** the keyword rule does not measure randomness, so it also masks harmless values such as `key = "username"` and `password = input("Password:")`. Masked values are restored in the response, but the model does not see them.
 - **Names outside the word list:** other names such as `passphrase`, `secretkey` and `authtoken` count as neutral, so short secrets in them are missed.
 - **Skipped secrets:** a real password that is also a placeholder word, has fewer than 6 characters or contains whitespace is missed. Without the `Authorization:` prefix, `Bearer <token>` is recognized only when it is the whole string. Tokens with a known format are still caught.
 - **Partial overlaps can expose part of a secret:** when neither span encloses the other, the losing span is discarded and its remaining characters stay unmasked.
 - **URLs:** skipping `http(s)://` also skips credentials embedded in them.
-- **Languages:** Python, JavaScript and TypeScript first; `.env`, YAML and JSON later.
-- **Hidden secrets:** base64, obfuscated and split secrets are out of scope.
 
 ## References
 
-- [Phase 1 PII notes](../phase-1-pii-notes.md)
 - [ADR 03](03-local-pii-detection-presidio.md): Layer 3 and the Presidio measurements
 
 1. Yelp, [*detect-secrets*](https://github.com/Yelp/detect-secrets).

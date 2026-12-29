@@ -1,6 +1,10 @@
 # ADR 03: Local PII detection with Presidio
 
-**Status:** Proposed | **Date:** 2026-12-25
+[README](../../README.md) · [Architecture](../architecture.md)
+
+- **Status:** Accepted
+- **Date:** 2026-12-29
+- **Decider:** Author (solo project)
 
 ## Context
 
@@ -42,12 +46,11 @@ In PRvL [1], a small NER model matched LLMs on in-domain recall but over-masked,
 
 ## Consequences & Trade-offs
 
-- **Names:** `sm` misses some single-token names that `lg` finds, such as "Priya". The evals confirm it: `sm` found 2 of 4 Indian names and 5 of 5 others.
+- **Names:** `sm` misses some single-token names that `lg` finds, such as "Priya". The evals show the same weakness; see the [name results](../../evals/results/detection_summary.md#full-hybrid-by-type-both-splits).
 - **Phones:** Presidio scores a number 0.4 without a nearby context word and 0.75 with one. The 0.4 threshold keeps numbers such as the one in `Contact Priya Sharma at 415-555-0132`, but may add false positives on other digit strings; not measured.
-- **Start-up:** a new process needs about 3 s before Layer 3 is ready, including about 2.5 s of imports. This affects CLI and hook use.
+- **Start-up:** a new process needs about 3 s before Layer 3 is ready, including about 2.5 s of imports. This affects the CLI. The hook skips Layer 3, so it stays fast but does not check names or phone numbers.
+- **Large logs:** Layer 3 takes most of the time on large inputs. See [speed by input size](../../evals/results/detection_summary.md#speed-by-input-size).
 
 ## References
-
-- [Phase 1 PII notes](../phase-1-pii-notes.md)
 
 1. Garza et al., [*PRvL: Quantifying the Capabilities and Risks of Large Language Models for PII Redaction*](https://arxiv.org/abs/2508.05545), Aug 2025.
