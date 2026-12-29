@@ -43,4 +43,5 @@ This prints the entity types that placeholders are built from.
 - [ADR 02: Code scoping and secret layers](docs/adr/02-code-scoping-and-secret-layers.md)
 - [ADR 03: Local PII detection with Presidio](docs/adr/03-local-pii-detection-presidio.md)
 - [ADR 04: RAM vault and SSE restorer](docs/adr/04-ram-vault-and-sse-restorer.md)
+- [Skill: masked-code-debug](skills/masked-code-debug/SKILL.md): teaches an AI agent to work with masked code without altering or inventing tags
 - [Phase 1 PII notes](docs/phase-1-pii-notes.md): Presidio and spaCy background; the measured results are in ADRs 02 and 03
