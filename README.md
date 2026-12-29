@@ -5,26 +5,23 @@ Its local proxy puts the real values back into the answer, and detection uses fi
 
 **[Architecture](docs/architecture.md)** · **ADRs** [01](docs/adr/01-local-deterministic-boundary.md) [02](docs/adr/02-code-scoping-and-secret-layers.md) [03](docs/adr/03-local-pii-detection-presidio.md) [04](docs/adr/04-ram-vault-and-sse-restorer.md) · **Evals** [detection](evals/results/detection_summary.md) [bug fixing](evals/results/fidelity_summary.md) · **[Agent Skill](skills/masked-code-debug/SKILL.md)**
 
-```mermaid
-flowchart LR
-    subgraph local["Your machine"]
-        tool["AI tool"]
-        shell["Terminal"]
-        proxy["Proxy<br/>masks and restores"]
-        hook["Claude Code hook<br/>allows or blocks"]
-        cli["CLI<br/>scan or redact"]
-        core["Core engine<br/>canary, regex, keyword and entropy, Presidio"]
-    end
-    llm["Cloud LLM"]
-
-    tool <-->|"postgres://app:Winter2026x@db.internal/orders"| proxy
-    proxy <-->|"postgres://app:&lt;DB_PASSWORD_1&gt;@db.internal/orders"| llm
-    tool -->|"prompt or tool call"| hook
-    hook -.->|"unchanged, only if allowed"| llm
-    shell --> cli
-    proxy --> core
-    hook --> core
-    cli --> core
+```text
+┌─ Your machine ───────────────────────────────────────────────────┐
+│ Claude Code ──> Hook: allows or blocks, never masks              │
+│ Terminal ─────> CLI:  scans or redacts files                     │
+│                                                                  │
+│ Proxy, hook and CLI all use the same core engine:                │
+│ canary, regex, keyword + entropy, Presidio                       │
+│                                                                  │
+│ AI tool                                                          │
+│   │ ▲                                                            │
+│   │ │  postgres://app:Winter2026x@db.internal/orders             │
+│   ▼ │                                                            │
+│ Proxy: masks requests, restores replies                          │
+└───┬─▲────────────────────────────────────────────────────────────┘
+    │ │  postgres://app:<DB_PASSWORD_1>@db.internal/orders
+    ▼ │
+  Cloud LLM
 ```
 
 Only the password in the database URI is masked. The user, host and database name stay visible, so the model can still give a usable command.
