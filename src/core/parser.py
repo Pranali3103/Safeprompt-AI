@@ -52,13 +52,20 @@ PROSE_NODES = {
 # Unquoted .env or YAML line, such as KEY=value or key: value
 CONFIG_LINE = re.compile(r"^(?:export )?[\w.-]+(?:=|: +)[^\s\"'`=]+[ \t]*\r?$", re.MULTILINE)
 
+# name = "value" or "name": 'value' inside a sentence, a log or code that does not parse
+ASSIGNMENT = re.compile(r"""(?<![\w.-])["']?([A-Za-z_][\w.-]*)["']?[ \t]*(?::=|=>|=|:)[ \t]*"""
+                        r"""([rbfu]{0,2}(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\\n])*`))""",
+                        re.IGNORECASE)
+
 
 def parse(text: str, language: Optional[str] = None) -> list[TargetNode]:
     """Return strings and comments sorted by position, or the whole text as one node.
 
-    Text that does not parse cleanly is returned whole, so nothing goes unscanned.
+    Text that does not parse cleanly is returned whole, so nothing goes unscanned. Its quoted
+    assignments follow as string nodes, so `Fix this: DB_PASS = "..."` gets the password check.
     """
-    whole_text = [TargetNode("text", 0, len(text), text)]
+    whole_text = [TargetNode("text", 0, len(text), text),
+                  *(TargetNode("string", *m.span(2), m.group(2), m.group(1)) for m in ASSIGNMENT.finditer(text))]
     if not text.strip():
         return whole_text
 

@@ -1,5 +1,6 @@
 """Find secrets and PII in parsed nodes: canary, regex, assigned secrets and entropy, then Presidio."""
 import re
+from bisect import bisect_right
 from collections import Counter
 from functools import lru_cache
 from math import log2
@@ -16,6 +17,12 @@ _EMAIL_START = r"(?:(?<=\\[nrt])|(?<![\w.%+-])(?<!\\(?=[nrt])))"
 # Git SSH remotes such as git@github.com:org/repo.git are not email addresses
 _NOT_GIT_REMOTE = r"(?!git@(?:github\.com|gitlab\.com|bitbucket\.org)(?![\w-]|\.\w))"
 
+# Only the password (the group) is masked. It runs to the last "@", because it may contain one itself.
+# The length limit keeps long text without an "@" fast.
+# The lookahead skips templates and tags such as postgres://{user}:{password}@{host}
+DB_URI = re.compile(r"(?:postgres(?:ql)?|mysql|mariadb|mssql|mongodb|rediss?|amqps?)(?:\+\w+)?://"
+                    r"[^\s:/@\"'`]*:(?!\$?\{[^}]*\}@|<[^<>]*>@)([^\s\"'`]{1,2048})@[^\s\"'`<>]+", re.IGNORECASE)
+
 REGEX_RULES = [
     (EntityType.AWS_KEY, "AWS access key format",
      re.compile(r"(?<![A-Z0-9])AKIA[A-Z0-9]{16}(?![A-Z0-9])")),
@@ -25,10 +32,7 @@ REGEX_RULES = [
      re.compile(r"(?<![A-Za-z0-9])sk_(?:test|live)_[A-Za-z0-9]{10,}")),
     (EntityType.JWT, "JWT format",
      re.compile(r"(?<![A-Za-z0-9])eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*")),
-    # The lookahead skips templates such as postgres://{user}:{password}@{host}
-    (EntityType.DB_URI, "database URI with credentials",
-     re.compile(r"(?:postgres(?:ql)?|mysql|mariadb|mssql|mongodb|rediss?|amqps?)(?:\+\w+)?://"
-                r"[^\s:/@\"'`]*:(?!\$?\{[^}]*\}@)[^\s\"'`]+@[^\s\"'`<>]+", re.IGNORECASE)),
+    (EntityType.DB_PASSWORD, "password in a database URI", DB_URI),
     (EntityType.EMAIL, "email address",
      re.compile(_EMAIL_START + _NOT_GIT_REMOTE + r"[\w.%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}")),
     # Also matches /c/Users/ and /mnt/c/Users/, but not example.com/home/
@@ -124,14 +128,16 @@ class Detector:
         Raises CanaryTripError if the text contains a configured canary.
         """
         self._check_canaries(text)
-        found = []
+        found, uris = [], set()
         for node in nodes:
+            uris.update(tuple(node.start_char + i for i in (*match.span(), *match.span(1)))
+                        for match in DB_URI.finditer(node.text))
             found.extend(_regex_layer(node))
             if node.node_type == "string":
                 found.extend(_string_layer(node))
             else:
                 found.extend(self._presidio_layer(node))
-        return _resolve_overlaps(found, len(text))
+        return _resolve_overlaps(_keep_uri_passwords_whole(found, uris), len(text))
 
     def _check_canaries(self, text: str) -> None:
         for canary in self._canaries:
@@ -181,6 +187,23 @@ def _regex_layer(node: TargetNode) -> Iterator[Detection]:
             if entity_type is EntityType.GENERIC_SECRET and not (_is_real_value(token) and _looks_random(token)):
                 continue
             yield _detection(node, start, end, entity_type, DetectionLayer.REGEX, REGEX_CONFIDENCE, reason)
+
+
+def _keep_uri_passwords_whole(found: list[Detection], uris: set[tuple[int, int, int, int]]) -> list[Detection]:
+    """Drop findings inside a database URI that would split its password or hide the rest of it.
+
+    In postgres://app:Winter#2026x@db.shop.internal, "2026x@db.shop.internal" looks like an email.
+    """
+    ordered = sorted(uris)  # (URI start, URI end, password start, password end)
+
+    def keep(d: Detection) -> bool:
+        i = bisect_right(ordered, d.start_char, key=lambda uri: uri[0]) - 1
+        if d.entity_type is EntityType.DB_PASSWORD or i < 0 or d.end_char > ordered[i][1]:
+            return True  # not inside a URI
+        _, _, first, last = ordered[i]
+        return d.layer is not DetectionLayer.PRESIDIO and (d.end_char <= first or d.start_char >= last)
+
+    return [d for d in found if keep(d)]
 
 
 def _string_layer(node: TargetNode) -> Iterator[Detection]:

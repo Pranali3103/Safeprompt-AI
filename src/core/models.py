@@ -9,7 +9,7 @@ class EntityType(str, Enum):
     ANTHROPIC_KEY = "ANTHROPIC_KEY"
     STRIPE_KEY = "STRIPE_KEY"
     JWT = "JWT"
-    DB_URI = "DB_URI"
+    DB_PASSWORD = "DB_PASSWORD"
     GENERIC_SECRET = "GENERIC_SECRET"
     EMAIL = "EMAIL"
     PHONE = "PHONE"
