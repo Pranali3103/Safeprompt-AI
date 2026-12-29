@@ -29,7 +29,7 @@ What v1 does and does not try to catch is defined in the README's [v1 Scope (Thr
 - Fetch grammars at install time for offline use; by default they download on first use.
 - Create parsers with `tree_sitter.Parser(get_language(name))`, as language pack 2.2.0 requires.
 
-Parse and walk took under 0.5 ms in most Phase 1 runs, with one Python run at 0.96 ms. A later rerun took 1.50 ms for Python and 0.56 ms for JavaScript.
+On the small Phase 1 samples, parse and walk took under 0.5 ms in most runs, with one Python run at 0.96 ms. A later rerun took 1.50 ms for Python and 0.56 ms for JavaScript. Time grows with input size: a 3,000-line log takes about 1 second.
 
 ### Layer 1: compiled regex
 

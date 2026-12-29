@@ -21,6 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+evals = ["anthropic[bedrock]", "psutil"]
 
 [project.scripts]
 safeprompt = "src.adapters.cli:main"

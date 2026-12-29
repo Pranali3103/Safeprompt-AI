@@ -1,6 +1,6 @@
 # SafePrompt AI Architecture
 
-This document describes the intended v1 system and is updated as the code changes. The core engine in `src/core/` and the adapters in `src/adapters/` are implemented; the evals are not. The reasoning behind each decision is in the [ADRs](#decision-records).
+This document describes the intended v1 system and is updated as the code changes. The core engine in `src/core/` and the adapters in `src/adapters/` are implemented, and so are the evals in `evals/`. The reasoning behind each decision is in the [ADRs](#decision-records).
 
 ## Trust boundary
 
@@ -20,7 +20,7 @@ Raw code stays on the laptop. Only masked text is meant to reach the cloud LLM, 
 
 Where the diagram is simplified, the ADRs take precedence:
 
-- Its timings for the canary check, Layer 1 and Layer 2 have not been measured. Measured parsing and Presidio timings are in ADRs 02 and 03.
+- Its timings apply only to short inputs, and the canary check has not been timed separately. The [README](../README.md#detection) has measured times by input size: a 3,000-line log takes about 7.5 seconds, mostly in Presidio.
 - 40-character Git SHAs are skipped only when `parent_var` is neutral.
 
 ## Module map
@@ -45,7 +45,7 @@ v1 covers the Anthropic HTTP/SSE proxy and the Claude Code `UserPromptSubmit` an
 
 ## Evaluation plan
 
-No evaluation has been run yet. The plan uses a dev split for tuning and a held-out split for final results.
+The first results are in the [README](../README.md#evaluation-results). Detection uses a dev split for tuning and a held-out split for final results; no tuning has been done on either.
 
 | Arm | Input to the model |
 |---|---|

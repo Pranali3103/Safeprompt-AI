@@ -42,7 +42,7 @@ In PRvL [1], a small NER model matched LLMs on in-domain recall but over-masked,
 
 ## Consequences & Trade-offs
 
-- **Names:** `sm` misses some single-token names that `lg` finds, such as "Priya". This is a tracked Step 6 eval item.
+- **Names:** `sm` misses some single-token names that `lg` finds, such as "Priya". The evals confirm it: `sm` found 2 of 4 Indian names and 5 of 5 others.
 - **Phones:** Presidio scores a number 0.4 without a nearby context word and 0.75 with one. The 0.4 threshold keeps numbers such as the one in `Contact Priya Sharma at 415-555-0132`, but may add false positives on other digit strings; not measured.
 - **Start-up:** a new process needs about 3 s before Layer 3 is ready, including about 2.5 s of imports. This affects CLI and hook use.
 
