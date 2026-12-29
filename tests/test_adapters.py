@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from src.adapters import anthropic_proxy, cli, scanning
-from src.adapters.anthropic_proxy import create_app
+from src.adapters.anthropic_proxy import TAG_HINT, create_app
 from src.core.models import Detection, DetectionLayer, EntityType
 from src.core.vault import Vault
 
@@ -148,6 +148,7 @@ def test_request_is_masked_and_headers_forwarded(auth, vaults):
     blocks = expected["messages"][2]["content"]
     blocks[1]["text"] = 'key = "<AWS_KEY_1>"'
     blocks[2]["content"] = blocks[3]["content"][0]["text"] = "log <AWS_KEY_1>"
+    expected["system"].append({"type": "text", "text": TAG_HINT})
     assert upstream.body == expected  # nothing else changed or added
 
     sent = upstream.requests[0]
@@ -165,7 +166,39 @@ def test_request_is_masked_and_headers_forwarded(auth, vaults):
 def test_string_system_is_masked():
     upstream = Upstream()
     post(request_body("hi", system=f"Key {AWS}"), upstream)
-    assert upstream.body["system"] == "Key <AWS_KEY_1>"
+    assert upstream.body["system"] == f"Key <AWS_KEY_1>\n\n{TAG_HINT}"
+
+
+BLOCK = {"type": "text", "text": "Be brief", "cache_control": {"type": "ephemeral"}}
+
+
+@pytest.mark.parametrize("system, expected", [
+    (None, TAG_HINT), ("", TAG_HINT), ([], TAG_HINT), ("Be brief", f"Be brief\n\n{TAG_HINT}"),
+    ([BLOCK] * 4, [BLOCK] * 4 + [{"type": "text", "text": TAG_HINT}]),
+])
+def test_tag_hint_is_always_the_same_and_comes_last(system, expected):
+    upstream = Upstream()
+    for content in ("no secrets", f"key {AWS}"):
+        post(request_body(content, system=system), upstream)
+        assert upstream.body["system"] == expected
+    post(request_body("hi"), upstream)
+    assert upstream.body["system"] == TAG_HINT
+
+
+@pytest.mark.parametrize("extra", [{}, {"system": "Be brief"}, {"system": [BLOCK]}])
+def test_tag_hint_can_be_turned_off(extra):
+    upstream = Upstream()
+    post(request_body("hi", **extra), upstream, inject_tag_hint=False)
+    assert upstream.body == request_body("hi", **extra)
+
+
+def test_database_password_is_masked_and_the_rest_stays_readable():
+    uri = "postgres://orders_app:Winter#2026x@db.shop.internal:5432/orders"
+    upstream = Upstream()
+    post(request_body(f"Cannot connect to {uri}. I also typed Winter#2026x by hand."), upstream)
+    assert upstream.body["messages"][0]["content"] == (
+        "Cannot connect to postgres://orders_app:<DB_PASSWORD_1>@db.shop.internal:5432/orders."
+        " I also typed <DB_PASSWORD_1> by hand.")
 
 
 def test_restored_password_is_masked_again_in_the_next_turn():
@@ -343,6 +376,18 @@ def test_wrapped_code_is_masked_in_place(text):
     assert upstream.body["messages"][0]["content"] == text.replace(PASSWORD, "<GENERIC_SECRET_1>")
 
 
+@pytest.mark.parametrize("text", [
+    'Fix this: DB_PASS = "hunter2!x"',
+    '```bash\nexport DB_PASS="hunter2!x"\n```',
+    '```python\ndef f(:\n    DB_PASS = "hunter2!x"\n```',  # does not parse
+    '1\tend of docstring"""\n2\tDB_PASS = "hunter2!x"',
+])
+def test_quoted_assignment_outside_valid_code_is_masked(text):
+    upstream = Upstream()
+    post(request_body(text), upstream)
+    assert upstream.body["messages"][0]["content"] == text.replace(PASSWORD, "<GENERIC_SECRET_1>")
+
+
 def test_prose_around_code_is_still_masked():
     text = f'Mail a@b.io\n```python\nkey = {AWS}\nDB_PASS = "{PASSWORD}"\n```\nthen c@d.io'
     upstream = Upstream()
@@ -481,6 +526,10 @@ def test_hook_allows(event):
      "UserPromptSubmit prompt: 1 x AWS_KEY (REGEX)"),
     ({"hook_event_name": "UserPromptSubmit", "prompt": f"use {CANARY}"}, CANARY,
      "UserPromptSubmit prompt: 1 x CANARY (CANARY)"),
+    ({"hook_event_name": "UserPromptSubmit", "prompt": f'Fix this: DB_PASS = "{PASSWORD}"'}, PASSWORD,
+     "UserPromptSubmit prompt: 1 x GENERIC_SECRET (ENTROPY)"),
+    ({"hook_event_name": "UserPromptSubmit", "prompt": "see postgres://app:Winter#2026x@db.shop.internal/x"},
+     "Winter", "UserPromptSubmit prompt: 1 x DB_PASSWORD (REGEX)"),
     (tool("Bash", command=f"aws configure set aws_access_key_id {AWS}"), AWS,
      "PreToolUse tool_input.command: 1 x AWS_KEY (REGEX)"),
     (tool("Write", file_path=r"C:\Users\dev\app.py", content=f'DB_PASS = "{PASSWORD}"'), PASSWORD,
@@ -525,6 +574,10 @@ def test_scan_clean(code_file, capsys):
     path = code_file("x = 1\n")
     assert cli.main(["scan", path]) == 0
     assert "clean" in capsys.readouterr().out
+
+
+def test_scan_finds_a_password_in_a_sentence(code_file):
+    assert cli.main(["scan", code_file(f'Fix this: DB_PASS = "{PASSWORD}"', "notes.txt")]) == 1
 
 
 def test_scan_finds_secrets(code_file, capsys):

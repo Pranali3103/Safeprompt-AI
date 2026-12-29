@@ -30,9 +30,6 @@ def pairs(found):
     ("STRIPE_KEY", STRIPE),
     ("STRIPE_KEY", STRIPE.replace("test", "live")),
     ("JWT", JWT),
-    ("DB_URI", "postgres://admin:hunter2@db.example.com:5432/app"),
-    ("DB_URI", "mongodb+srv://admin:p@ss/w0rd@cluster0.example.net/app"),
-    ("DB_URI", "redis://:hunter2@localhost:6379"),
     ("EMAIL", "priya@acme.io"),
     ("EMAIL", "admin@prod.internal"),
     ("EMAIL", "root@db.local"),
@@ -329,6 +326,65 @@ def test_authorization_env_reference_is_not_a_secret():
 
 def test_jwt_in_authorization_header_stays_a_jwt():
     assert pairs(detect(f"INFO Authorization: Bearer {JWT}")) == [("JWT", JWT)]
+
+
+@pytest.mark.parametrize("text", [
+    'Fix this: DB_PASS = "hunter2!x"',
+    'Fix this:\nDB_PASS = "hunter2!x"\nThanks',
+    "é Why does self.db_password='hunter2!x' fail?",
+    'export DB_PASS="hunter2!x"',
+    'INFO config {"password": "hunter2!x", "port": 1}',
+    'INFO {"Authorization": "Bearer hunter2!x"}',
+])
+def test_quoted_assignment_in_plain_text(text):
+    # spaCy may also tag a word such as Bearer as a PERSON, so check only the secret
+    found = [p for p in pairs(detect(text)) if p[0] == "GENERIC_SECRET"]
+    assert found == [("GENERIC_SECRET", "hunter2!x")]
+
+
+@pytest.mark.parametrize("text", [
+    'Fix this: title = "holiday-photos"',
+    'Fix this: DB_PASS = "changeme"',
+    'Fix this: password = "Enter your password"',
+    'Why is password == "hunter2!x" false?',  # a comparison is not an assignment, as in code
+    "It fails with KeyError: 'user_id'",
+    'Fix this: DB_PASS = os.environ["DB_PASS"]',
+])
+def test_harmless_quoted_text_in_plain_text(text):
+    assert "GENERIC_SECRET" not in [entity for entity, _ in pairs(detect(text))]
+
+
+@pytest.mark.parametrize("template", [
+    "ERROR cannot connect to {}", '# see {}\nx = 1', 'DATABASE_URL = "{}"', 'DB_SECRET = "{}"', 'Fix this: url = "{}"',
+])
+@pytest.mark.parametrize("before, password, after", [
+    ("postgres://orders_app:", "Winter#2026x", "@db.shop.internal:5432/orders"),  # 2026x@db... looks like an email
+    ("postgresql://app:", "p%40ss%23w0rd", "@db.shop.internal/orders"),
+    ("postgresql+psycopg2://app:", "a!b#c.d+e", "@db.example.com/orders?sslmode=require"),
+    ("mysql://root:", "x", "@localhost:3306/shop"),
+    ("mongodb://app:", "John!Smith", "@h1.corp:27017,h2.corp:27017/app"),
+    ("mongodb+srv://admin:", "p@ss/w0rd", "@cluster0.example.net/app"),
+    ("redis://:", "hunter2", "@localhost:6379"),
+    ("rediss://default:", AWS, "@cache.internal:6380/0"),
+    ("amqp://guest:", "Zq8$k!7Lm#x2", "@mq.internal:5672/%2f"),
+])
+def test_only_the_password_of_a_database_uri_is_masked(template, before, password, after):
+    text = template.format(before + password + after)
+    # spaCy may tag words outside the URI, so check only what is inside it
+    start = text.index(before)
+    inside = [d for d in detect(text) if d.end_char > start and d.start_char < start + len(before + password + after)]
+    assert [(d.entity_type.value, d.value, d.start_char) for d in inside] == [("DB_PASSWORD", password, start + len(before))]
+
+
+@pytest.mark.parametrize("uri", ["postgres://app@db.example/x", "postgres://db.example:5432/x",
+                                 "postgres://app:<DB_PASSWORD_1>@db.example/x", "postgres://app:${PW}@db.example/x"])
+def test_database_uri_without_a_real_password(uri):
+    assert "DB_PASSWORD" not in [entity for entity, _ in pairs(detect(f"see {uri}"))]
+
+
+def test_secret_next_to_a_database_uri_is_still_masked():
+    text = f'API_KEY = "topsecret|postgres://app:hunter2@db.example/x"'
+    assert pairs(detect(text)) == [("GENERIC_SECRET", "topsecret|postgres://app:hunter2@db.example/x")]
 
 
 def test_overlap_keeps_higher_layer():

@@ -150,17 +150,25 @@ def test_string_in_function_body_ignores_outer_variable():
     'db:\n  user: "priya"\n  password: hunter2',
 ])
 def test_plain_text_fallback(text):
-    assert parse(text) == whole(text)
+    assert parse(text)[:1] == whole(text)
 
 
 def test_unknown_language_falls_back():
     text = 'key = "abc"'
-    assert parse(text, "cobol") == whole(text)
+    assert parse(text, "cobol")[:1] == whole(text)
 
 
 def test_broken_code_falls_back():
     text = 'key = "abc"\nif (:\n  pass = "hunter2'
-    assert parse(text, "python") == whole(text)
+    assert parse(text, "python")[:1] == whole(text)
+
+
+def test_plain_text_adds_quoted_assignments():
+    text = 'é see self.key = "a\\"b", {\'user\': \'c\'} but x == "d" and say "e"'
+    nodes = parse(text)
+    assert nodes[:1] == whole(text)
+    assert summary(nodes[1:]) == [("string", '"a\\"b"', "self.key"), ("string", "'c'", "user")]
+    assert_offsets(text, nodes[1:])
 
 
 @pytest.mark.parametrize("literal, language", [
