@@ -26,6 +26,8 @@ Its local proxy puts the real values back into the answer, and detection uses fi
 
 Only the password in the database URI is masked. The user, host and database name stay visible, so the model can still give a usable command.
 
+**In detail:** see the [trust boundary](docs/architecture.md#trust-boundary) for what stays on your laptop and what reaches the cloud, and [Inside SafePrompt Local](docs/architecture.md#inside-safeprompt-local) for each step of the engine.
+
 ## Prior Art & Positioning
 
 Masking and restoring secrets is not a new idea. This is what each approach leaves open:
