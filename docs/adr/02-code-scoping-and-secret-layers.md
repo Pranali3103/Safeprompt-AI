@@ -37,7 +37,7 @@ Custom patterns using Python's built-in `re.compile()`, with no third-party scan
 
 - vendor keys (`AKIA`, `sk-ant-`, `sk_test_`)
 - JWTs
-- database URIs with credentials
+- the password in a database URI, such as `postgres://app:<DB_PASSWORD_1>@db.shop.internal:5432/orders`
 - emails, including `.internal`, `.local` and `.corp`, but not the Git SSH remotes `git@github.com`, `git@gitlab.com` and `git@bitbucket.org`
 - usernames in `/Users/<name>/`, `/home/<name>/`, `C:\Users\<name>` and `C:/Users/<name>`, including escaped backslashes; only `<name>` is masked
 - credentials in `Authorization: Bearer`, `Basic` or `Token` headers, including in comments and logs, with the same placeholder and ordinary-word checks as Layer 2
@@ -76,6 +76,7 @@ The keyword rule is inspired by the detect-secrets `KeywordDetector` [1] and Ban
 A canary stops the request before any overlap is considered. For the other layers:
 
 - If one span strictly encloses another, the wider span is kept, so `Zq8$k@corp.internal!7Lm#x2` is masked as one secret instead of leaking the characters around the email.
+- Inside a database URI, only the password is masked. Findings that would split it are dropped: in `Winter#2026x@db.shop.internal`, the end of the password and the host look like an email address, and masking that would leak `Winter#`.
 - For identical spans and partial overlaps, the higher-priority layer wins (`REGEX > ENTROPY > PRESIDIO`), then the longer span, then the higher confidence.
 
 ## Alternatives Considered
@@ -91,6 +92,8 @@ A canary stops the request before any overlap is considered. For the other layer
 ## Consequences & Trade-offs
 
 - **Hex secrets:** Layer 2 never flags hex in a neutral variable, because hex cannot exceed 4 bits per character.
+- **Database URIs stay readable:** the username, host, port and database name reach the model, so it can give a usable command. In exchange, internal host names are exposed. A password containing `@` is masked up to the last `@` in the URI.
+- **Tags need explaining:** without help, the model may describe the tag instead of the hidden value. The proxy therefore appends a fixed note as the last part of `system`: a new text block without `cache_control` when `system` is a list, otherwise plain text. It is sent with every request, even without secrets, because adding it later would change the prefix used for caching and the check on thinking blocks. `--no-tag-hint` turns it off.
 - **Over-masking:** the keyword rule does not measure randomness, so it also masks harmless values such as `key = "username"` and `password = input("Password:")`. Masked values are restored in the response, but the model does not see them.
 - **Names outside the word list:** other names such as `passphrase`, `secretkey` and `authtoken` count as neutral, so short secrets in them are missed.
 - **Skipped secrets:** a real password that is also a placeholder word, has fewer than 6 characters or contains whitespace is missed. Without the `Authorization:` prefix, `Bearer <token>` is recognized only when it is the whole string. Tokens with a known format are still caught.

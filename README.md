@@ -15,12 +15,14 @@ SafePrompt's v1 goal is **not** to catch every possible secret on Earth. It is t
 | Category | IN Scope (v1 — Must Catch) | OUT of Scope (v1 — Deliberately Deferred) |
 | :--- | :--- | :--- |
 | **Tripwires** | Configured canary/honeytoken strings (`CANARY` — hard-blocked in the core via `CanaryTripError`; the proxy answers HTTP 403 and sends nothing). | Dynamic canary rotation or alerting backends. |
-| **Structured Keys & Tokens** | Vendor API keys (`AWS_KEY`, `ANTHROPIC_KEY`, `STRIPE_KEY`), `JWT`s, and `DB_URI`s with embedded credentials. | Exhaustive 100+ vendor regex catalogs (GitHub, Slack, GCP, etc.). |
+| **Structured Keys & Tokens** | Vendor API keys (`AWS_KEY`, `ANTHROPIC_KEY`, `STRIPE_KEY`), `JWT`s, and the password in a database URI (`DB_PASSWORD`). The username, host, port and database name stay visible, so the AI can still give a usable command. | Exhaustive 100+ vendor regex catalogs (GitHub, Slack, GCP, etc.). |
 | **Passwords & Generic Secrets** | Inside quoted strings in source code, and quoted assignments in prose and logs such as `Fix this: DB_PASS = "..."`: non-placeholder values assigned to sensitive variables (`DB_PASS`, `API_SECRET`, `PGPASSWORD`, `dbpass`, `API_KEYS`, etc.), bcrypt hashes (`$2b$12$...`), bare `Bearer`/`Basic`/`Token <secret>` strings, and high-entropy random strings (20+ chars) in neutral variables. In quoted strings, comments and plain-text logs: `Authorization: Bearer`/`Basic`/`Token <secret>` headers. | Unquoted passwords, bcrypt hashes and random strings in comments or plain-text logs, runtime-concatenated secrets (`"AK" + "IA..."`), encrypted/base64-obfuscated blobs, or secrets split across files. |
 | **PII & Local Identity** | Emails (including `.internal`, `.local`, `.corp`), OS usernames in file paths (`/Users/`, `/home/`, `C:\Users\`), and `PERSON`/`PHONE` inside comments and plain-text logs. | `PERSON`/`PHONE` inside quoted code strings or docstrings (intentionally skipped to reduce noise and latency). |
 | **Input Formats** | Python, JavaScript, and TypeScript source code + plain-text logs/stack traces. The proxy and hook also read code inside Markdown fences and Claude Code's line-numbered file output. | Full AST parsing for `.env`, YAML, JSON, or TOML configs (format-matched keys like `AKIA...` still trigger regex in plain text; unquoted `DB_PASS=...` does not). |
 
 `PERSON`/`PHONE` detection is best-effort: it uses the lightweight local `en_core_web_sm` model, which may miss some names such as "Priya". Recall will be measured in the Step 5 evals.
+
+By default the proxy also appends a short note to the `system` prompt of every request, telling Claude to copy tags such as `<AWS_KEY_1>` exactly and not to guess what they hide. Turn it off with `--no-tag-hint`.
 
 The exact matching rules are in [ADR 02](docs/adr/02-code-scoping-and-secret-layers.md).
 
